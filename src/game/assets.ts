@@ -3,6 +3,8 @@ export const STAGE_H = 720
 
 export interface GameAssets {
   maps: Record<'marina' | 'palace' | 'bridge' | 'highway1' | 'mendocino', HTMLImageElement>
+  skyBridge: HTMLImageElement
+  skyHighway: HTMLImageElement
   emilie: HTMLImageElement
   marc: HTMLImageElement
   frida: HTMLImageElement
@@ -38,6 +40,8 @@ export function loadAssets(): Promise<GameAssets> {
       loadImage('/assets/map-bridge.jpg'),
       loadImage('/assets/map-highway1.jpg'),
       loadImage('/assets/map-mendocino.jpg'),
+      loadImage('/assets/sky-bridge-horizon.jpg'),
+      loadImage('/assets/sky-highway1-horizon.jpg'),
       loadImage('/assets/sprite-emilie.png'),
       loadImage('/assets/sprite-marc.png'),
       loadImage('/assets/sprite-frida.png'),
@@ -64,6 +68,8 @@ export function loadAssets(): Promise<GameAssets> {
         bridge,
         highway1,
         mendocino,
+        skyBridge,
+        skyHighway,
         emilie,
         marc,
         frida,
@@ -85,6 +91,8 @@ export function loadAssets(): Promise<GameAssets> {
         bone,
       ]) => ({
         maps: { marina, palace, bridge, highway1, mendocino },
+        skyBridge,
+        skyHighway,
         emilie,
         marc,
         frida,

@@ -92,8 +92,15 @@ function drawMap(ctx: CanvasRenderingContext2D, assets: GameAssets, act: ActId):
 }
 
 function drawHorizon(ctx: CanvasRenderingContext2D, assets: GameAssets, act: ActId): void {
-  const map = act === 'highway1' ? assets.maps.highway1 : assets.maps.bridge
-  ctx.drawImage(map, 0, 0, map.width, map.height * 0.48, 0, 0, STAGE_W, 340)
+  const sky = act === 'highway1' ? assets.skyHighway : assets.skyBridge
+  const smoothing = ctx.imageSmoothingEnabled
+  ctx.imageSmoothingEnabled = true
+  ctx.drawImage(sky, 0, 0, STAGE_W, STAGE_H)
+  ctx.imageSmoothingEnabled = smoothing
+}
+
+function outrunHorizon(highway: boolean): number {
+  return Math.round(STAGE_H * (highway ? 0.57 : 0.56))
 }
 
 function drawAddressSign(ctx: CanvasRenderingContext2D): void {
@@ -296,32 +303,8 @@ function drawCar(ctx: CanvasRenderingContext2D, assets: GameAssets, s: RenderSta
 function drawOutrun(ctx: CanvasRenderingContext2D, assets: GameAssets, s: RenderState, run: OutrunState): void {
   const highway = s.act === 'highway1'
   drawHorizon(ctx, assets, s.act)
-  if (highway) {
-    const scroll = (run.z * 0.08) % 80
-    ctx.fillStyle = '#1c4f6c'
-    ctx.fillRect(0, 328, STAGE_W, 392)
-    ctx.drawImage(assets.maps.highway1, 0, 180, 340, 540, 0, 328, 560, 392)
-    ctx.drawImage(assets.maps.highway1, 820, 20, 460, 700, 720, 300 - scroll * 0.12, 560, 420)
-  } else {
-    const water = ctx.createLinearGradient(0, 328, 0, STAGE_H)
-    water.addColorStop(0, '#2f6f98')
-    water.addColorStop(1, '#143652')
-    ctx.fillStyle = water
-    ctx.fillRect(0, 328, STAGE_W, 392)
-    ctx.strokeStyle = 'rgba(220, 236, 255, 0.28)'
-    ctx.lineWidth = 2
-    for (let i = 0; i < 9; i++) {
-      const y = 360 + i * 38 + ((run.z * 0.04) % 38)
-      ctx.beginPath()
-      ctx.moveTo(20, y)
-      ctx.quadraticCurveTo(180, y - 8, 340, y)
-      ctx.moveTo(940, y + 10)
-      ctx.quadraticCurveTo(1100, y + 2, 1260, y + 10)
-      ctx.stroke()
-    }
-  }
 
-  const horizon = 338
+  const horizon = outrunHorizon(highway)
   const segments = 72
   const camZ = run.z
   const centers: number[] = [0]
@@ -343,7 +326,10 @@ function drawOutrun(ctx: CanvasRenderingContext2D, assets: GameAssets, s: Render
     drawRoadSlice(ctx, x1, p1.y, p1.half, x2, p2.y, p2.half, n, highway)
   }
 
-  if (!highway) {
+  if (highway) {
+    drawHighwayRedwoods(ctx, run, centers, horizon)
+  } else {
+    drawSuspensionCables(ctx, run, centers, horizon)
     for (const towerZ of run.towers) {
       const dz = towerZ - camZ
       if (dz < -900 || dz > 14000) continue
@@ -456,33 +442,142 @@ function drawBridgeTower(
   playerX: number,
 ): void {
   const p = project(Math.max(30, dz), horizon)
-  const scale = Math.min(7.2, 420 / Math.max(70, dz))
-  const h = 70 + 210 * scale
-  const w = 28 + 78 * scale
+  const scale = Math.min(8.4, 520 / Math.max(64, dz))
+  const h = 90 + 250 * scale
+  const w = 36 + 96 * scale
   const x = STAGE_W / 2 - playerX * p.half
-  const base = Math.min(p.y + 8, horizon + 90)
+  const base = p.y + 6
   const top = base - h
-  const gap = w * 0.42
+  const gap = w * 0.46
+  const leg = Math.max(8, w * 0.15)
+
+  ctx.fillStyle = '#8d2e12'
+  ctx.fillRect(x - w / 2 - 3, top, leg + 4, h)
+  ctx.fillRect(x + w / 2 - leg - 1, top, leg + 4, h)
   ctx.fillStyle = '#c4471c'
-  ctx.fillRect(x - w / 2, top, w * 0.16, h)
-  ctx.fillRect(x + w / 2 - w * 0.16, top, w * 0.16, h)
+  ctx.fillRect(x - w / 2, top, leg, h)
+  ctx.fillRect(x + w / 2 - leg, top, leg, h)
   ctx.fillStyle = '#e06a32'
-  ctx.fillRect(x - w / 2 + 3, top, w * 0.05, h)
-  ctx.fillRect(x + w / 2 - w * 0.16 + 3, top, w * 0.05, h)
+  ctx.fillRect(x - w / 2 + 3, top, Math.max(3, leg * 0.28), h)
+  ctx.fillRect(x + w / 2 - leg + 3, top, Math.max(3, leg * 0.28), h)
+
   ctx.fillStyle = '#a33816'
-  for (let i = 0; i < 4; i++) {
-    const y = top + h * (0.18 + i * 0.18)
-    ctx.fillRect(x - w / 2, y, w, Math.max(4, h * 0.035))
+  for (let i = 0; i < 5; i++) {
+    const y = top + h * (0.14 + i * 0.15)
+    ctx.fillRect(x - w / 2, y, w, Math.max(5, h * 0.032))
+    ctx.fillStyle = '#d4541c'
+    ctx.fillRect(x - w / 2, y, w, Math.max(2, h * 0.01))
+    ctx.fillStyle = '#a33816'
   }
+
   ctx.fillStyle = '#d4541c'
-  ctx.fillRect(x - gap / 2, top - h * 0.08, gap, h * 0.08)
-  ctx.fillRect(x - w * 0.08, top - h * 0.16, w * 0.16, h * 0.1)
-  if (dz < 420) {
-    ctx.globalAlpha = Math.min(1, (420 - dz) / 280)
+  ctx.fillRect(x - gap / 2, top - h * 0.07, gap, h * 0.07)
+  ctx.fillStyle = '#e06a32'
+  ctx.fillRect(x - w * 0.1, top - h * 0.16, w * 0.2, h * 0.1)
+  ctx.fillStyle = '#f0a060'
+  ctx.fillRect(x - w * 0.04, top - h * 0.2, w * 0.08, h * 0.05)
+
+  if (dz < 460) {
+    ctx.globalAlpha = Math.min(1, (460 - dz) / 300)
     ctx.fillStyle = '#8d2e12'
-    ctx.fillRect(x - w * 0.7, 0, w * 0.22, STAGE_H)
-    ctx.fillRect(x + w * 0.48, 0, w * 0.22, STAGE_H)
+    ctx.fillRect(x - w * 0.72, 0, w * 0.24, STAGE_H)
+    ctx.fillRect(x + w * 0.48, 0, w * 0.24, STAGE_H)
+    ctx.fillStyle = '#c4471c'
+    ctx.fillRect(x - w * 0.68, 0, w * 0.08, STAGE_H)
+    ctx.fillRect(x + w * 0.6, 0, w * 0.08, STAGE_H)
     ctx.globalAlpha = 1
+  }
+}
+
+function drawSuspensionCables(
+  ctx: CanvasRenderingContext2D,
+  run: OutrunState,
+  centers: number[],
+  horizon: number,
+): void {
+  const left: Array<{ x: number; y: number; deck: number }> = []
+  const right: Array<{ x: number; y: number; deck: number }> = []
+  for (let n = 72; n >= 1; n--) {
+    const dz = n * 160
+    const z = run.z + dz
+    const p = project(dz, horizon)
+    const cx = STAGE_W / 2 + centers[n] * p.t - run.playerX * p.half
+    const lift = cableLift(z, run.towers)
+    const rise = (28 + 210 * p.t) * (0.28 + 0.72 * lift)
+    left.push({ x: cx - p.half * 1.02, y: p.y - rise, deck: p.y })
+    right.push({ x: cx + p.half * 1.02, y: p.y - rise, deck: p.y })
+  }
+
+  const strokeCable = (pts: Array<{ x: number; y: number; deck: number }>) => {
+    ctx.strokeStyle = '#f0a060'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    pts.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)))
+    ctx.stroke()
+    ctx.strokeStyle = '#8d2e12'
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    pts.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y + 2) : ctx.lineTo(pt.x, pt.y + 2)))
+    ctx.stroke()
+    ctx.strokeStyle = 'rgba(196, 71, 28, 0.85)'
+    ctx.lineWidth = 1.4
+    for (let i = 0; i < pts.length; i += 2) {
+      ctx.beginPath()
+      ctx.moveTo(pts[i].x, pts[i].y)
+      ctx.lineTo(pts[i].x, pts[i].deck - 4)
+      ctx.stroke()
+    }
+  }
+  strokeCable(left)
+  strokeCable(right)
+}
+
+function cableLift(z: number, towers: number[]): number {
+  let nearest = Infinity
+  for (const tower of towers) nearest = Math.min(nearest, Math.abs(z - tower))
+  const u = Math.min(1, nearest / 7800)
+  return 1 - u * u
+}
+
+function drawHighwayRedwoods(
+  ctx: CanvasRenderingContext2D,
+  run: OutrunState,
+  centers: number[],
+  horizon: number,
+): void {
+  const spacing = 380
+  const first = Math.floor(run.z / spacing) * spacing
+  const trees: Array<{ dz: number; side: number }> = []
+  for (let i = 18; i >= 1; i--) {
+    const z = first + i * spacing
+    trees.push({ dz: z - run.z, side: i % 3 === 0 ? 1.28 : 1.16 })
+  }
+  for (const tree of trees) {
+    if (tree.dz < 80 || tree.dz > 9000) continue
+    const p = project(tree.dz, horizon)
+    const idx = Math.max(0, Math.min(centers.length - 1, Math.round(tree.dz / 160)))
+    const x = STAGE_W / 2 + centers[idx] * p.t + tree.side * p.half - run.playerX * p.half
+    drawRedwood(ctx, x, p.y + 4, p.t)
+  }
+}
+
+function drawRedwood(ctx: CanvasRenderingContext2D, x: number, y: number, t: number): void {
+  const h = 36 + 210 * t
+  const trunkW = Math.max(3, 5 + 12 * t)
+  ctx.fillStyle = '#4a2a16'
+  ctx.fillRect(x - trunkW / 2, y - h * 0.34, trunkW, h * 0.34)
+  ctx.fillStyle = '#6a3c1c'
+  ctx.fillRect(x - trunkW * 0.15, y - h * 0.34, Math.max(1, trunkW * 0.28), h * 0.34)
+  for (let i = 0; i < 5; i++) {
+    const top = y - h + i * h * 0.13
+    const width = (16 + 58 * t) * (0.38 + i * 0.16)
+    ctx.fillStyle = i % 2 === 0 ? '#1b4a28' : '#246334'
+    ctx.beginPath()
+    ctx.moveTo(x, top)
+    ctx.lineTo(x - width / 2, top + h * 0.26)
+    ctx.lineTo(x + width / 2, top + h * 0.26)
+    ctx.closePath()
+    ctx.fill()
   }
 }
 
@@ -518,13 +613,71 @@ function drawRoadSlice(
   n: number,
   highway: boolean,
 ): void {
+  if (highway) {
+    const grass1 = Math.max(10, w1 * 0.22)
+    const grass2 = Math.max(14, w2 * 0.22)
+    ctx.fillStyle = n % 2 === 0 ? '#3f7a38' : '#356c32'
+    quad(ctx, x1 - w1 - grass1, y1, x1 - w1, y1, x2 - w2, y2, x2 - w2 - grass2, y2)
+    quad(ctx, x1 + w1, y1, x1 + w1 + grass1, y1, x2 + w2 + grass2, y2, x2 + w2, y2)
+    ctx.fillStyle = n % 2 === 0 ? '#c2a15a' : '#b08d48'
+    const sand1 = Math.max(4, w1 * 0.06)
+    const sand2 = Math.max(5, w2 * 0.06)
+    quad(ctx, x1 - w1 - sand1, y1, x1 - w1, y1, x2 - w2, y2, x2 - w2 - sand2, y2)
+  }
+
   ctx.fillStyle = n % 2 === 0 ? '#3a3a3e' : '#323236'
   quad(ctx, x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2)
-  ctx.fillStyle = highway ? '#d8c48a' : '#d4541c'
+
   const rail1 = Math.max(6, w1 * 0.08)
   const rail2 = Math.max(8, w2 * 0.08)
-  quad(ctx, x1 - w1 - rail1, y1, x1 - w1, y1, x2 - w2, y2, x2 - w2 - rail2, y2)
-  quad(ctx, x1 + w1, y1, x1 + w1 + rail1, y1, x2 + w2 + rail2, y2, x2 + w2, y2)
+  if (highway) {
+    const railLift1 = Math.max(5, w1 * 0.035)
+    const railLift2 = Math.max(7, w2 * 0.035)
+    ctx.fillStyle = '#8a5a2c'
+    quad(ctx, x1 - w1 - rail1, y1 - railLift1, x1 - w1, y1 - railLift1, x2 - w2, y2 - railLift2, x2 - w2 - rail2, y2 - railLift2)
+    ctx.fillStyle = '#6a4220'
+    quad(ctx, x1 + w1, y1, x1 + w1 + rail1 * 0.7, y1, x2 + w2 + rail2 * 0.7, y2, x2 + w2, y2)
+    if (n % 2 === 0) {
+      const postH1 = Math.max(10, w1 * 0.09)
+      const postH2 = Math.max(14, w2 * 0.09)
+      const postW1 = Math.max(3, w1 * 0.025)
+      const postW2 = Math.max(5, w2 * 0.025)
+      ctx.fillStyle = '#5a3418'
+      quad(
+        ctx,
+        x1 - w1 - rail1 * 0.72,
+        y1 - postH1,
+        x1 - w1 - rail1 * 0.72 + postW1,
+        y1 - postH1,
+        x2 - w2 - rail2 * 0.72 + postW2,
+        y2 - railLift2,
+        x2 - w2 - rail2 * 0.72,
+        y2 - railLift2,
+      )
+      ctx.fillRect(x2 - w2 - rail2 * 0.72, y2 - postH2 - railLift2, postW2, postH2)
+    }
+  } else {
+    ctx.fillStyle = '#d4541c'
+    quad(ctx, x1 - w1 - rail1, y1, x1 - w1, y1, x2 - w2, y2, x2 - w2 - rail2, y2)
+    quad(ctx, x1 + w1, y1, x1 + w1 + rail1, y1, x2 + w2 + rail2, y2, x2 + w2, y2)
+    ctx.fillStyle = '#8d2e12'
+    const brace = Math.max(2, w2 * 0.012)
+    ctx.fillRect(x2 - w2 - rail2, y2 - Math.max(6, w2 * 0.05), rail2, brace)
+    ctx.fillRect(x2 + w2, y2 - Math.max(6, w2 * 0.05), rail2, brace)
+    ctx.strokeStyle = '#f0a060'
+    ctx.lineWidth = Math.max(1, w2 * 0.008)
+    ctx.beginPath()
+    ctx.moveTo(x1 - w1 - rail1, y1)
+    ctx.lineTo(x2 - w2, y2)
+    ctx.moveTo(x1 - w1, y1)
+    ctx.lineTo(x2 - w2 - rail2, y2)
+    ctx.moveTo(x1 + w1, y1)
+    ctx.lineTo(x2 + w2 + rail2, y2)
+    ctx.moveTo(x1 + w1 + rail1, y1)
+    ctx.lineTo(x2 + w2, y2)
+    ctx.stroke()
+  }
+
   if (n % 3 === 0) {
     ctx.fillStyle = '#f0e0a0'
     const mid1 = Math.max(2, w1 * 0.035)
