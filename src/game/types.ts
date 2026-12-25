@@ -10,7 +10,7 @@ export type Phase =
   | 'passed'
   | 'reveal'
 
-export type RadioId = 'sunset' | 'frida' | 'holiday' | 'mute'
+export type RadioId = 'sunset' | 'outrun' | 'holiday' | 'mute'
 
 export interface Vec2 {
   x: number
@@ -34,7 +34,7 @@ export interface Particle {
   max: number
   size: number
   color: string
-  kind: 'spark' | 'confetti' | 'firework' | 'speed' | 'dust' | 'heart' | 'smoke' | 'wave'
+  kind: 'spark' | 'confetti' | 'firework' | 'speed' | 'dust' | 'heart' | 'smoke' | 'wave' | 'glitter'
 }
 
 export interface Floater {
@@ -56,7 +56,7 @@ export interface DialogueLine {
   text: string
 }
 
-export type PackId = 'latte' | 'bag' | 'bone'
+export type PackId = 'latte' | 'bag' | 'cassette'
 
 export interface PackItem {
   id: PackId
@@ -74,6 +74,7 @@ export interface PalaceDuck {
   hop: number
   scared: number
   honked: boolean
+  babies: number
 }
 
 export interface PalacePickup {
@@ -84,12 +85,20 @@ export interface PalacePickup {
   taken: boolean
 }
 
+export interface PawPrint {
+  x: number
+  y: number
+  life: number
+}
+
 export interface ScoreCard {
   score: number
   bestCombo: number
   ducksHonked: number
   treats: number
   clues: number
+  closeCalls: number
+  polaroid: boolean
 }
 
 export interface HudSnapshot {
@@ -99,6 +108,7 @@ export interface HudSnapshot {
   cozyStars: number
   clues: Array<string | null>
   radio: RadioId
+  radioLabel: string
   muted: boolean
   nearCar: boolean
   nearChest: boolean
@@ -121,7 +131,17 @@ export interface HudSnapshot {
   odometer: number
   honkHint: boolean
   boostHint: boolean
+  snapHint: boolean
+  biscuitHint: boolean
+  nitro: number
+  polaroid: boolean
+  polaroidFlash: boolean
+  hintCard: string | null
+  curveSign: string | null
+  chase: boolean
   scoreCard: ScoreCard
+  routeStop: number
+  routeProgress: number
   minimap: {
     player: Vec2
     heading: number
@@ -141,6 +161,7 @@ export interface InputState {
   horn: boolean
   boost: boolean
   radio: boolean
+  snap: boolean
   stickX: number
   stickY: number
 }

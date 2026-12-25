@@ -137,6 +137,28 @@ export class GameAudio {
     this.noiseBurst(0.12, 1800, 0.08)
   }
 
+  hyperBoost(): void {
+    this.arp([220, 330, 440, 659, 880, 1174], 0.045, 0.12)
+    this.noiseBurst(0.22, 2400, 0.12)
+    this.blip(110, 0.28, 'sawtooth', 0.1)
+  }
+
+  shutter(): void {
+    this.noiseBurst(0.05, 3200, 0.16)
+    this.blip(1800, 0.04, 'square', 0.06)
+    window.setTimeout(() => this.blip(240, 0.08, 'triangle', 0.08), 40)
+  }
+
+  firework(): void {
+    this.noiseBurst(0.18, 900, 0.1)
+    this.arp([523, 784, 1046], 0.06, 0.08)
+  }
+
+  radioClick(): void {
+    this.blip(880, 0.05, 'square', 0.06)
+    this.blip(1320, 0.04, 'triangle', 0.04)
+  }
+
   swoosh(): void {
     this.noiseBurst(0.16, 1400, 0.08)
   }
@@ -216,17 +238,17 @@ export class GameAudio {
     }
 
     if (station === 'sunset') {
-      schedule([196, 0, 247, 294, 0, 247, 220, 0], 0.28, 'sawtooth', 0.07, true)
-      schedule([392, 494, 587, 494, 440, 392, 330, 392], 0.28, 'triangle', 0.05)
-      schedule([784, 0, 988, 0, 880, 0, 740, 0], 0.56, 'sine', 0.03)
-    } else if (station === 'frida') {
-      schedule([262, 330, 392, 330, 294, 349, 440, 349], 0.18, 'square', 0.035)
-      schedule([131, 131, 165, 165, 147, 147, 175, 175], 0.18, 'sawtooth', 0.06, true)
-      schedule([523, 0, 659, 784, 0, 659, 587, 0], 0.36, 'triangle', 0.04)
+      schedule([196, 0, 247, 294, 0, 247, 220, 0], 0.32, 'triangle', 0.06, true)
+      schedule([392, 494, 587, 494, 440, 392, 330, 392], 0.32, 'sine', 0.045)
+      schedule([784, 0, 740, 0, 659, 0, 587, 0], 0.64, 'triangle', 0.028)
+    } else if (station === 'outrun') {
+      schedule([110, 110, 146, 146, 130, 130, 164, 164], 0.14, 'sawtooth', 0.07, true)
+      schedule([440, 554, 659, 554, 494, 587, 740, 587], 0.14, 'square', 0.032)
+      schedule([880, 0, 988, 1174, 0, 988, 880, 740], 0.28, 'triangle', 0.03)
     } else {
-      schedule([220, 0, 262, 0, 196, 0, 247, 0], 0.42, 'sine', 0.06)
-      schedule([330, 392, 349, 330, 294, 330, 262, 294], 0.42, 'triangle', 0.04)
-      schedule([110, 0, 0, 131, 0, 0, 98, 0], 0.42, 'sine', 0.07, true)
+      schedule([523, 0, 659, 784, 0, 659, 587, 523], 0.22, 'triangle', 0.045)
+      schedule([1046, 1318, 1568, 1318, 1174, 1046, 988, 1046], 0.22, 'sine', 0.03)
+      schedule([262, 0, 330, 0, 294, 0, 247, 0], 0.44, 'sine', 0.05, true)
     }
 
     this.radioVoice = {
@@ -291,10 +313,10 @@ export class GameAudio {
 }
 
 export const RADIO_LABELS: Record<RadioId, string> = {
-  sunset: '98.1 SUNSET SYNTH FM',
-  frida: "104.5 FRIDA'S HITS",
-  holiday: '88.9 HOLIDAY LO-FI',
+  sunset: 'FM 101 · Sunset Lo-Fi',
+  outrun: 'FM 94 · OutRun Synth',
+  holiday: 'FM 12.25 · Holiday Bells',
   mute: 'RADIO OFF',
 }
 
-export const RADIO_ORDER: RadioId[] = ['sunset', 'frida', 'holiday', 'mute']
+export const RADIO_ORDER: RadioId[] = ['sunset', 'outrun', 'holiday', 'mute']

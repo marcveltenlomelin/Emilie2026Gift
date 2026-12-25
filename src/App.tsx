@@ -17,6 +17,7 @@ const EMPTY_HUD: HudSnapshot = {
   cozyStars: 1,
   clues: [null, null, null, null],
   radio: 'sunset',
+  radioLabel: 'FM 101 · Sunset Lo-Fi',
   muted: false,
   nearCar: false,
   nearChest: false,
@@ -39,8 +40,18 @@ const EMPTY_HUD: HudSnapshot = {
   odometer: 0,
   honkHint: false,
   boostHint: false,
-  scoreCard: { score: 0, bestCombo: 1, ducksHonked: 0, treats: 0, clues: 0 },
-  minimap: { player: { x: 0, y: 0 }, heading: 0, route: [], blips: [], startLabel: '2255 N Point St', destLabel: '???' },
+  snapHint: false,
+  biscuitHint: false,
+  nitro: 0,
+  polaroid: false,
+  polaroidFlash: false,
+  hintCard: null,
+  curveSign: null,
+  chase: false,
+  scoreCard: { score: 0, bestCombo: 1, ducksHonked: 0, treats: 0, clues: 0, closeCalls: 0, polaroid: false },
+  routeStop: 0,
+  routeProgress: 0,
+  minimap: { player: { x: 0, y: 0 }, heading: 0, route: [], blips: [], startLabel: 'SF Marina', destLabel: '???' },
 }
 
 function screenToStage(canvas: HTMLCanvasElement, clientX: number, clientY: number): { x: number; y: number } {
@@ -61,6 +72,7 @@ export default function App() {
   const [phase, setPhase] = useState<Phase>('boot')
   const [ready, setReady] = useState(false)
   const [muted, setMuted] = useState(false)
+  const [revealOpen, setRevealOpen] = useState(false)
   const hudJson = useRef('')
 
   useEffect(() => {
@@ -97,6 +109,7 @@ export default function App() {
         horn: keys.has('KeyH') || keys.has('Space'),
         boost: keys.has('Space') || keys.has('KeyW') || keys.has('ArrowUp'),
         radio: keys.has('KeyR'),
+        snap: keys.has('KeyF'),
       })
     }
     const down = (e: KeyboardEvent) => {
@@ -151,6 +164,16 @@ export default function App() {
         packed: snap.packed,
         toast: snap.toast,
         caffeine: snap.caffeine > 0,
+        radio: snap.radio,
+        nitro: Math.round(snap.nitro),
+        polaroid: snap.polaroid,
+        snap: snap.snapHint,
+        hint: snap.hintCard,
+        curve: snap.curveSign,
+        chase: snap.chase,
+        flash: snap.polaroidFlash,
+        route: snap.routeStop,
+        progress: Math.round(snap.routeProgress * 20),
       })
       if (json !== hudJson.current) {
         hudJson.current = json
@@ -166,12 +189,16 @@ export default function App() {
       engine.phase = 'onfoot'
       engine.dialogue = null
       engine.dialogueQueue = []
-      if (name === 'foot') {
+      if (name === 'foot' || name === 'catch') {
         engine.jumpAct('marina')
-        engine.dialogue = {
-          speaker: 'marc',
-          text: 'Christmas morning! Before we roll, let’s pack the baby blue CR-V.',
-        }
+        return
+      }
+      if (name === 'pack') {
+        engine.jumpAct('marina')
+        engine.chase = false
+        engine.keysCaught = true
+        engine.fridaPop = null
+        engine.frida = { x: engine.marc.x - 30, y: engine.marc.y + 22, facing: 0, walk: 0, moving: false }
         return
       }
       if (name === 'walk') {
@@ -179,10 +206,37 @@ export default function App() {
         return
       }
       if (name === 'palace') engine.jumpAct('palace')
+      if (name === 'polaroid') {
+        engine.jumpAct('palace')
+        engine.pathT = 0.52
+        engine.placeCarOnPath()
+        return
+      }
       if (name === 'bridge') engine.jumpAct('bridge')
+      if (name === 'boost') {
+        engine.jumpAct('bridge')
+        if (engine.outrun) {
+          engine.outrun.nitro = 80
+          engine.outrun.z = engine.outrun.track * 0.32
+          engine.outrun.hyper = 1.2
+        }
+        return
+      }
       if (name === 'turbo') engine.jumpAct('highway1')
+      if (name === 'drift') {
+        engine.jumpAct('highway1')
+        if (engine.outrun) {
+          engine.outrun.z = 22000
+          engine.outrun.drift = 0.82
+        }
+        return
+      }
       if (name === 'arrive') engine.jumpAct('mendocino')
       if (name === 'reveal') engine.jumpReveal()
+      if (name === 'reveal-open') {
+        engine.jumpReveal()
+        setRevealOpen(true)
+      }
     }
     ;(window as unknown as { __gtc?: GameEngine }).__gtc = engine
 
@@ -227,6 +281,8 @@ export default function App() {
           engine?.toggleMute()
           setMuted((m) => !m)
         }}
+        onRadio={() => engine?.cycleRadio()}
+        onSnap={() => engine?.takePolaroid()}
       />
       <DialogueBox
         line={hud.dialogue}
@@ -241,6 +297,8 @@ export default function App() {
         driving={driving}
         honk={hud.honkHint}
         boost={hud.boostHint}
+        snap={hud.snapHint}
+        biscuit={hud.biscuitHint}
         packedReady={hud.packedReady}
         onStick={(x, y) => engine?.setInput({ stickX: x, stickY: y })}
         onEnter={(down) => {
@@ -249,15 +307,18 @@ export default function App() {
         }}
         onHonk={(down) => engine?.setInput({ horn: down, boost: down })}
         onBoost={(down) => engine?.setInput({ boost: down, up: down })}
+        onSnap={() => engine?.takePolaroid()}
       />
       <MissionPassed visible={phase === 'passed'} />
       <RevealCard
         visible={phase === 'reveal'}
         score={hud.scoreCard}
+        startRevealed={revealOpen}
         onReplay={() => {
           engine?.replay()
           setPhase('title')
           setReady(true)
+          setRevealOpen(false)
         }}
       />
     </div>

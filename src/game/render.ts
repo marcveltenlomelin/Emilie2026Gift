@@ -1,7 +1,7 @@
 import { STAGE_H, STAGE_W, type GameAssets } from './assets'
 import { GIFT } from './acts'
 import { curveAt, type OutrunState } from './outrun'
-import type { Actor, Floater, PackItem, PalaceDuck, PalacePickup, Particle } from './types'
+import type { Actor, Floater, PackItem, PalaceDuck, PalacePickup, Particle, PawPrint } from './types'
 import { fridaSprite, personSprite, spriteFacesLeft } from './walk'
 import type { ActId } from './acts'
 
@@ -24,9 +24,9 @@ export interface RenderState {
   width: number
   height: number
   pack: PackItem[]
-  carrying: boolean
+  carrying: PackItem['id'] | null
   caffeine: number
-  toss: { x: number; y: number; t: number } | null
+  toss: { x: number; y: number; t: number; id: PackItem['id'] } | null
   ducks: PalaceDuck[]
   palacePickups: PalacePickup[]
   honkWave: number
@@ -35,6 +35,15 @@ export interface RenderState {
   shake: number
   packedReady: boolean
   zoomies: number
+  chase: boolean
+  paws: PawPrint[]
+  biscuitToss: { x: number; y: number; tx: number; ty: number; t: number } | null
+  polaroidWindow: number
+  polaroidFlash: number
+  snapReady: boolean
+  curveSign: string | null
+  fireworks: number
+  keysCaught: boolean
 }
 
 export function renderGame(ctx: CanvasRenderingContext2D, s: RenderState): void {
@@ -71,15 +80,22 @@ export function renderGame(ctx: CanvasRenderingContext2D, s: RenderState): void 
     drawAmbient(ctx, s)
     if (s.act === 'marina') {
       drawAddressSign(ctx)
-      drawPackItems(ctx, s)
+      drawPaws(ctx, s)
+      if (s.keysCaught) drawPackItems(ctx, s)
     }
     if (s.act === 'palace') drawPalaceToys(ctx, s)
     if (s.act === 'mendocino' && s.phase === 'arrive') drawGiftPulse(ctx, s)
     drawActors(ctx, s)
+    if (s.act === 'palace') drawPolaroidReticle(ctx, s)
+    if (s.fireworks > 0) drawFireworks(ctx, s)
   }
 
   drawParticles(ctx, s.particles)
   drawFloaters(ctx, s.floaters)
+  if (s.polaroidFlash > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${Math.min(0.85, s.polaroidFlash * 3)})`
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+  }
 
   if (s.fade > 0) {
     ctx.fillStyle = `rgba(18, 10, 6, ${Math.min(0.85, s.fade)})`
@@ -132,8 +148,7 @@ function drawAmbient(ctx: CanvasRenderingContext2D, s: RenderState): void {
 function drawPackItems(ctx: CanvasRenderingContext2D, s: RenderState): void {
   const assets = s.assets
   if (!assets) return
-  const labels = { latte: 'ICED LATTE', bag: 'WEEKENDER', bone: 'FRIDA TREAT' }
-  const imgs = { latte: assets.latte, bag: assets.bag, bone: assets.bone }
+  const labels = { latte: 'ICED LATTE', bag: 'WEEKENDER', cassette: 'ROAD TAPE' }
   for (const item of s.pack) {
     if (item.taken) continue
     const bob = Math.sin(s.time * 4 + item.x) * 5
@@ -142,7 +157,8 @@ function drawPackItems(ctx: CanvasRenderingContext2D, s: RenderState): void {
     ctx.beginPath()
     ctx.arc(item.x, item.y + bob, 28 * pulse, 0, Math.PI * 2)
     ctx.fill()
-    drawProp(ctx, imgs[item.id], item.x, item.y + bob, 42)
+    if (item.id === 'cassette') drawCassette(ctx, item.x, item.y + bob)
+    else drawProp(ctx, item.id === 'latte' ? assets.latte : assets.bag, item.x, item.y + bob, 42)
     ctx.fillStyle = '#3d2414'
     ctx.font = '16px VT323, monospace'
     ctx.textAlign = 'center'
@@ -185,9 +201,14 @@ function drawPalaceToys(ctx: CanvasRenderingContext2D, s: RenderState): void {
   }
 
   for (const duck of s.ducks) {
-    const hop = Math.abs(Math.sin(duck.hop)) * 8
+    const hop = Math.abs(Math.sin(duck.hop)) * (duck.scared > 0 ? 16 : 8)
     const flip = duck.vx < 0
     drawSprite(ctx, assets.duck, duck.x, duck.y - hop, 46, flip)
+    for (let i = 0; i < duck.babies; i++) {
+      const bx = duck.x - Math.sign(duck.vx || 1) * (18 + i * 14)
+      const by = duck.y + 8 - Math.abs(Math.sin(duck.hop + i)) * 6
+      drawSprite(ctx, assets.duck, bx, by, 24, flip)
+    }
   }
 
   if (s.honkWave > 0) {
@@ -231,7 +252,7 @@ function drawActors(ctx: CanvasRenderingContext2D, s: RenderState): void {
 
   if (s.onFoot) {
     const people = [
-      { actor: s.frida, idle: assets.frida, h: 48, shadow: 18, frida: true },
+      { actor: s.frida, idle: assets.frida, h: s.chase ? 58 : 48, shadow: 18, frida: true },
       { actor: s.marc, idle: assets.marc, h: 94, shadow: 20, frida: false },
       { actor: s.emilie, idle: assets.emilie, h: 88, shadow: 18, frida: false },
     ]
@@ -242,12 +263,19 @@ function drawActors(ctx: CanvasRenderingContext2D, s: RenderState): void {
         : personSprite(person.idle, person.idle === assets.emilie ? assets.emilieWalk : assets.marcWalk, person.actor)
       drawPerson(ctx, img, person.idle, person.actor, person.h, person.shadow)
     }
-    if (s.carrying) drawProp(ctx, assets.bag, s.emilie.x, s.emilie.y - 86, 36)
+    if (s.carrying) drawCarried(ctx, assets, s.carrying, s.emilie.x, s.emilie.y - 86)
     if (s.toss) {
       const t = s.toss.t
       const x = s.toss.x + (s.car.x - s.toss.x) * t
       const y = s.toss.y + (s.car.y - 30 - s.toss.y) * t - Math.sin(t * Math.PI) * 70
-      drawProp(ctx, assets.bag, x, y, 34)
+      drawCarried(ctx, assets, s.toss.id, x, y)
+    }
+    if (s.chase) drawKeys(ctx, s.frida.x + 16, s.frida.y - 28)
+    if (s.biscuitToss) {
+      const t = s.biscuitToss.t
+      const x = s.biscuitToss.x + (s.biscuitToss.tx - s.biscuitToss.x) * t
+      const y = s.biscuitToss.y + (s.biscuitToss.ty - s.biscuitToss.y) * t - Math.sin(t * Math.PI) * 50
+      drawProp(ctx, assets.bone, x, y, 28)
     }
   }
 
@@ -364,11 +392,17 @@ function drawOutrun(ctx: CanvasRenderingContext2D, assets: GameAssets, s: Render
       z: dz,
       draw: () => placeOnRoad(dz, item.lane, run, centers, horizon, (sx, sy, t) => {
         const size = 12 + 42 * t
-        if (item.kind === 'clue') {
-          ctx.fillStyle = '#ffe08a'
+        if (item.kind === 'clue' || item.kind === 'envelope') {
+          ctx.fillStyle = item.kind === 'envelope' ? '#f0d060' : '#ffe08a'
           ctx.beginPath()
           ctx.arc(sx, sy - size * 0.45, size * 0.38, 0, Math.PI * 2)
           ctx.fill()
+          if (item.kind === 'envelope') {
+            ctx.fillStyle = '#8a5430'
+            ctx.fillRect(sx - size * 0.28, sy - size * 0.62, size * 0.56, size * 0.38)
+            ctx.fillStyle = '#fce8b2'
+            ctx.fillRect(sx - size * 0.22, sy - size * 0.56, size * 0.44, size * 0.26)
+          }
         } else {
           drawProp(ctx, item.kind === 'latte' ? assets.latte : assets.bone, sx, sy, size)
         }
@@ -387,6 +421,30 @@ function drawOutrun(ctx: CanvasRenderingContext2D, assets: GameAssets, s: Render
       }),
     })
   }
+  for (const fog of run.fog) {
+    const dz = fog.z - camZ
+    if (dz < 80 || dz > 10000) continue
+    sprites.push({
+      z: dz,
+      draw: () => placeOnRoad(dz, fog.lane, run, centers, horizon, (sx, sy, t) => {
+        const w = 40 + 160 * t
+        const h = 18 + 70 * t
+        ctx.fillStyle = `rgba(236, 240, 244, ${0.28 + 0.28 * t})`
+        ctx.beginPath()
+        ctx.ellipse(sx, sy - h * 0.4, w, h, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.beginPath()
+        ctx.ellipse(sx - w * 0.3, sy - h * 0.2, w * 0.55, h * 0.7, 0, 0, Math.PI * 2)
+        ctx.fill()
+      }),
+    })
+    if (dz > 900 && dz < 2800) {
+      ctx.fillStyle = '#fce8b2'
+      ctx.font = '18px VT323, monospace'
+      ctx.textAlign = 'center'
+      ctx.fillText('FOG AHEAD', 640, 150)
+    }
+  }
   sprites.sort((a, b) => b.z - a.z)
   for (const sprite of sprites) sprite.draw()
 
@@ -395,18 +453,32 @@ function drawOutrun(ctx: CanvasRenderingContext2D, assets: GameAssets, s: Render
   const carX = STAGE_W / 2 + run.playerX * 8
   const carY = 648 + run.bounce
   shadowOval(ctx, carX, carY + 8, 58, 12)
-  if (run.boost > 0.2 || run.turbo > 0) {
-    ctx.fillStyle = 'rgba(80, 180, 255, 0.55)'
+  if (run.boost > 0.2 || run.turbo > 0 || run.hyper > 0) {
+    const flame = run.hyper > 0 ? 42 : 24
+    ctx.fillStyle = run.hyper > 0 ? 'rgba(80, 180, 255, 0.75)' : 'rgba(80, 180, 255, 0.55)'
     ctx.beginPath()
     ctx.moveTo(carX - 16, carY - 8)
-    ctx.lineTo(carX, carY + 28 + run.boost * 24)
+    ctx.lineTo(carX, carY + 28 + run.boost * flame)
     ctx.lineTo(carX + 16, carY - 8)
     ctx.fill()
-    ctx.fillStyle = 'rgba(255, 210, 80, 0.7)'
+    ctx.fillStyle = 'rgba(255, 210, 80, 0.8)'
     ctx.beginPath()
     ctx.moveTo(carX - 8, carY - 4)
-    ctx.lineTo(carX, carY + 18 + run.boost * 16)
+    ctx.lineTo(carX, carY + 18 + run.boost * (flame * 0.7))
     ctx.lineTo(carX + 8, carY - 4)
+    ctx.fill()
+  }
+  if (highway && run.drift > 0.2) {
+    const color = run.drift > 0.78 ? '#c070ff' : run.drift > 0.42 ? '#ff9a3c' : '#4aa3ff'
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.arc(carX - 34, carY + 10, 8 + run.drift * 10, 0, Math.PI * 2)
+    ctx.arc(carX + 34, carY + 10, 8 + run.drift * 10, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#fff6d8'
+    ctx.beginPath()
+    ctx.arc(carX - 34, carY + 10, 3 + run.drift * 3, 0, Math.PI * 2)
+    ctx.arc(carX + 34, carY + 10, 3 + run.drift * 3, 0, Math.PI * 2)
     ctx.fill()
   }
   ctx.fillStyle = '#ff4a3a'
@@ -431,7 +503,7 @@ function drawOutrun(ctx: CanvasRenderingContext2D, assets: GameAssets, s: Render
   if (run.z / run.track > 0.92) {
     ctx.fillStyle = '#ffe08a'
     ctx.font = '28px VT323, monospace'
-    ctx.fillText(highway ? 'MENDOCINO AHEAD!' : 'HIGHWAY 1!', 640, 120)
+    ctx.fillText(highway ? '155 MILES · DESTINATION REACHED!' : 'HIGHWAY 1!', 640, 120)
   }
 }
 
@@ -706,6 +778,84 @@ function quad(
   ctx.lineTo(x4, y4)
   ctx.closePath()
   ctx.fill()
+}
+
+function drawPaws(ctx: CanvasRenderingContext2D, s: RenderState): void {
+  for (const paw of s.paws) {
+    ctx.globalAlpha = Math.max(0.35, paw.life / 1.4)
+    ctx.fillStyle = '#3d2414'
+    ctx.beginPath()
+    ctx.ellipse(paw.x, paw.y, 8, 5.5, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.beginPath()
+    ctx.arc(paw.x - 6, paw.y - 6, 2.4, 0, Math.PI * 2)
+    ctx.arc(paw.x, paw.y - 7.5, 2.4, 0, Math.PI * 2)
+    ctx.arc(paw.x + 6, paw.y - 6, 2.4, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
+}
+
+function drawKeys(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.fillStyle = '#f0d060'
+  ctx.beginPath()
+  ctx.arc(x, y, 6, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillRect(x + 4, y - 2, 14, 4)
+  ctx.fillRect(x + 14, y - 2, 3, 8)
+}
+
+function drawCassette(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.fillStyle = '#3d2414'
+  ctx.fillRect(x - 16, y - 22, 32, 22)
+  ctx.fillStyle = '#c4884a'
+  ctx.fillRect(x - 13, y - 19, 26, 16)
+  ctx.fillStyle = '#fce8b2'
+  ctx.beginPath()
+  ctx.arc(x - 6, y - 11, 4, 0, Math.PI * 2)
+  ctx.arc(x + 6, y - 11, 4, 0, Math.PI * 2)
+  ctx.fill()
+}
+
+function drawCarried(
+  ctx: CanvasRenderingContext2D,
+  assets: GameAssets,
+  id: PackItem['id'],
+  x: number,
+  y: number,
+): void {
+  if (id === 'cassette') drawCassette(ctx, x, y)
+  else drawProp(ctx, id === 'latte' ? assets.latte : assets.bag, x, y, 36)
+}
+
+function drawPolaroidReticle(ctx: CanvasRenderingContext2D, s: RenderState): void {
+  if (!s.snapReady) return
+  const cx = 640
+  const cy = 250
+  const ring = 78 - s.polaroidWindow * 42
+  ctx.strokeStyle = '#f0d060'
+  ctx.lineWidth = 4
+  ctx.strokeRect(cx - 70, cy - 48, 140, 96)
+  ctx.beginPath()
+  ctx.arc(cx, cy, ring, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.fillStyle = '#ffe08a'
+  ctx.font = '20px VT323, monospace'
+  ctx.textAlign = 'center'
+  ctx.fillText('PRESS F or TAP SNAP!', cx, cy + 72)
+}
+
+function drawFireworks(ctx: CanvasRenderingContext2D, s: RenderState): void {
+  for (let i = 0; i < 6; i++) {
+    const x = 160 + i * 180
+    const y = 80 + ((s.time * 40 + i * 30) % 90)
+    ctx.strokeStyle = i % 2 === 0 ? '#ffe08a' : '#ff8a6a'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(x, y + 40)
+    ctx.lineTo(x, y)
+    ctx.stroke()
+  }
 }
 
 function drawProp(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, h: number): void {

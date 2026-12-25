@@ -65,8 +65,14 @@ export const MENDOCINO_DRIVE: PathPoint[] = [pct(75, 93), pct(73, 86), pct(70, 8
 export const CLUE_TEXTS = [
   'A golden star by the lagoon',
   'Wind and water on the bridge',
-  'Cliffs, surf, and a warm fire',
-  'Redwood headlands ahead',
+  'Clue 1: Perched above the Pacific cliffs...',
+  'Clue 2: West-facing Ocean View & Discovery Deck...',
+] as const
+
+export const HIGHWAY_HINTS = [
+  'Clue 1: Perched above the Pacific cliffs...',
+  'Clue 2: West-facing Ocean View & Discovery Deck...',
+  'Clue 3: 10701 Palette Drive...',
 ] as const
 
 export function pathLength(path: PathPoint[]): number {

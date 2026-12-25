@@ -5,11 +5,14 @@ interface Props {
   driving: boolean
   honk: boolean
   boost: boolean
+  snap: boolean
+  biscuit: boolean
   packedReady: boolean
   onStick: (x: number, y: number) => void
   onEnter: (down: boolean) => void
   onHonk: (down: boolean) => void
   onBoost: (down: boolean) => void
+  onSnap: () => void
 }
 
 export function MobileControls({
@@ -19,11 +22,14 @@ export function MobileControls({
   driving,
   honk,
   boost,
+  snap,
+  biscuit,
   packedReady,
   onStick,
   onEnter,
   onHonk,
   onBoost,
+  onSnap,
 }: Props) {
   if (!visible) return null
 
@@ -47,9 +53,19 @@ export function MobileControls({
         </button>
       </div>
       <div className="mobile-actions">
+        {biscuit && (
+          <button className="enter-btn" onPointerDown={() => onHonk(true)} onPointerUp={() => onHonk(false)}>
+            BISCUIT
+          </button>
+        )}
         {honk && (
           <button className="enter-btn" onPointerDown={() => onHonk(true)} onPointerUp={() => onHonk(false)}>
             HONK!
+          </button>
+        )}
+        {snap && (
+          <button className="enter-btn" onClick={onSnap}>
+            SNAP!
           </button>
         )}
         {boost && (
