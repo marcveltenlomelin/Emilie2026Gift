@@ -1,15 +1,24 @@
 import type { Biome, Building, Duck, Obstacle, Pickup, RouteSample, Tree, Vec2 } from './types'
+import { TILE, hash2 } from './pixel'
+import type { TileId } from './atlas'
 
-export const ROAD_WIDTH = 118
-export const WALK_SPEED = 118
-export const DRIVE_MAX = 268
-export const TURBO_MAX = 455
+export const ROAD_WIDTH = 36
+export const WALK_SPEED = 52
+export const DRIVE_MAX = 92
+export const TURBO_MAX = 148
 
-export const APARTMENT = { x: -40, y: 36, label: '2255 N Point St' }
-export const SPAWN = { x: 24, y: 72 }
-export const CAR_PARK = { x: 168, y: 22, heading: 0 }
+export const APARTMENT = { x: 28, y: 36, label: '2255 N Point St' }
+export const SPAWN = { x: 78, y: 118 }
+export const CAR_PARK = { x: 148, y: 108, heading: 0 }
+export const CHEST = { x: 648, y: 1668 }
+export const INN = { x: 548, y: 1618 }
 
-export const CLUE_TEXTS = ['MAR 12-14', '2 NIGHTS', 'OCEAN VIEW', 'MENDOCINO'] as const
+export const CLUE_TEXTS = [
+  'A golden star by the lagoon',
+  'Wind and water on the bridge',
+  'Cliffs, surf, and a warm fire',
+  'Redwood headlands ahead',
+] as const
 
 interface Waypoint {
   x: number
@@ -18,30 +27,26 @@ interface Waypoint {
 }
 
 const WAYPOINTS: Waypoint[] = [
-  { x: 168, y: 22, biome: 'marina' },
-  { x: 520, y: 22, biome: 'marina' },
-  { x: 760, y: 40, biome: 'marina' },
-  { x: 980, y: 120, biome: 'palace' },
-  { x: 1180, y: 260, biome: 'palace' },
-  { x: 1280, y: 460, biome: 'palace' },
-  { x: 1320, y: 700, biome: 'bridge' },
-  { x: 1320, y: 980, biome: 'bridge' },
-  { x: 1320, y: 1280, biome: 'bridge' },
-  { x: 1320, y: 1560, biome: 'bridge' },
-  { x: 1320, y: 1780, biome: 'headlands' },
-  { x: 1180, y: 2060, biome: 'headlands' },
-  { x: 980, y: 2340, biome: 'headlands' },
-  { x: 860, y: 2660, biome: 'headlands' },
-  { x: 940, y: 3000, biome: 'redwoods' },
-  { x: 1180, y: 3340, biome: 'redwoods' },
-  { x: 1320, y: 3700, biome: 'redwoods' },
-  { x: 1240, y: 4060, biome: 'redwoods' },
-  { x: 1040, y: 4420, biome: 'coast' },
-  { x: 900, y: 4780, biome: 'coast' },
-  { x: 980, y: 5140, biome: 'coast' },
-  { x: 1180, y: 5480, biome: 'coast' },
-  { x: 1280, y: 5820, biome: 'coast' },
-  { x: 1280, y: 6120, biome: 'coast' },
+  { x: 148, y: 108, biome: 'marina' },
+  { x: 280, y: 108, biome: 'marina' },
+  { x: 400, y: 120, biome: 'marina' },
+  { x: 500, y: 168, biome: 'palace' },
+  { x: 560, y: 240, biome: 'palace' },
+  { x: 600, y: 330, biome: 'palace' },
+  { x: 628, y: 430, biome: 'bridge' },
+  { x: 628, y: 540, biome: 'bridge' },
+  { x: 628, y: 660, biome: 'bridge' },
+  { x: 628, y: 780, biome: 'bridge' },
+  { x: 628, y: 880, biome: 'headlands' },
+  { x: 560, y: 980, biome: 'headlands' },
+  { x: 500, y: 1080, biome: 'headlands' },
+  { x: 470, y: 1180, biome: 'headlands' },
+  { x: 520, y: 1280, biome: 'redwoods' },
+  { x: 600, y: 1380, biome: 'redwoods' },
+  { x: 640, y: 1480, biome: 'redwoods' },
+  { x: 600, y: 1560, biome: 'coast' },
+  { x: 560, y: 1640, biome: 'coast' },
+  { x: 600, y: 1700, biome: 'coast' },
 ]
 
 function catmull(p0: number, p1: number, p2: number, p3: number, t: number): number {
@@ -61,7 +66,7 @@ export function buildRoute(): RouteSample[] {
     const p1 = pts[i]
     const p2 = pts[i + 1]
     const p3 = pts[Math.min(pts.length - 1, i + 2)]
-    const steps = 28
+    const steps = 24
     for (let s = 0; s < steps; s++) {
       const t = s / steps
       const x = catmull(p0.x, p1.x, p2.x, p3.x, t)
@@ -145,30 +150,29 @@ export function pointAlong(route: RouteSample[], progress: number, lane = 0): Ve
 
 export function buildMarina(): { buildings: Building[]; trees: Tree[]; ducks: Duck[] } {
   const buildings: Building[] = [
-    { x: -120, y: -70, w: 150, h: 92, color: '#d9c4a8', roof: '#8b5a3c', label: '2255 N Point St' },
-    { x: 70, y: -78, w: 88, h: 70, color: '#c9b39a', roof: '#6e4632' },
-    { x: 180, y: -86, w: 96, h: 74, color: '#e2d0b8', roof: '#7a4e36' },
-    { x: 300, y: -80, w: 110, h: 78, color: '#d2bba3', roof: '#6a4330' },
-    { x: 440, y: -90, w: 120, h: 84, color: '#cbb59c', roof: '#754833' },
-    { x: 40, y: 150, w: 100, h: 64, color: '#e8d7c2', roof: '#8a5840' },
-    { x: 170, y: 158, w: 92, h: 60, color: '#d7c2aa', roof: '#6f4732' },
-    { x: 300, y: 150, w: 108, h: 66, color: '#e0ccb4', roof: '#7d5038' },
-    { x: 450, y: 156, w: 98, h: 62, color: '#d4bea6', roof: '#6b4430' },
-    { x: 590, y: -70, w: 130, h: 80, color: '#c8b49c', roof: '#734630' },
-    { x: 600, y: 150, w: 110, h: 64, color: '#e4d1ba', roof: '#805238' },
+    { x: 8, y: 28, w: 64, h: 52, color: '#f0e2c4', roof: '#6a3428', label: '2255 N Point St' },
+    { x: 84, y: 32, w: 48, h: 40, color: '#a8b89a', roof: '#8a4434' },
+    { x: 144, y: 28, w: 48, h: 40, color: '#d4a090', roof: '#6a3428' },
+    { x: 204, y: 32, w: 48, h: 40, color: '#a8c4d4', roof: '#8a4434' },
+    { x: 264, y: 28, w: 48, h: 40, color: '#f0e2c4', roof: '#6a3428' },
+    { x: 324, y: 32, w: 48, h: 40, color: '#a8b89a', roof: '#8a4434' },
+    { x: 40, y: 148, w: 48, h: 40, color: '#d4a090', roof: '#6a3428' },
+    { x: 100, y: 152, w: 48, h: 40, color: '#a8c4d4', roof: '#8a4434' },
+    { x: 168, y: 148, w: 48, h: 40, color: '#f0e2c4', roof: '#6a3428' },
+    { x: 228, y: 152, w: 48, h: 40, color: '#a8b89a', roof: '#8a4434' },
+    { x: 292, y: 148, w: 48, h: 40, color: '#d4a090', roof: '#6a3428' },
   ]
 
   const trees: Tree[] = []
-  for (let i = 0; i < 18; i++) {
-    trees.push({ x: -80 + i * 48, y: 108, kind: 'palm', scale: 0.85 + (i % 3) * 0.08 })
-    trees.push({ x: -60 + i * 50, y: -18, kind: i % 2 ? 'palm' : 'pine', scale: 0.8 })
+  for (let i = 0; i < 14; i++) {
+    trees.push({ x: 20 + i * 28, y: 92, kind: i % 3 === 0 ? 'pine' : 'cypress', scale: 1 })
   }
 
   const ducks: Duck[] = [
-    { x: 968, y: 318, phase: 0.2 },
-    { x: 1010, y: 346, phase: 1.1 },
-    { x: 934, y: 352, phase: 2.0 },
-    { x: 1028, y: 304, phase: 0.7 },
+    { x: 418, y: 234, phase: 0.2 },
+    { x: 442, y: 244, phase: 1.1 },
+    { x: 400, y: 248, phase: 2.0 },
+    { x: 454, y: 226, phase: 0.7 },
   ]
 
   return { buildings, trees, ducks }
@@ -177,42 +181,42 @@ export function buildMarina(): { buildings: Building[]; trees: Tree[]; ducks: Du
 export function buildScenery(route: RouteSample[]): Tree[] {
   const trees: Tree[] = []
   const total = routeLength(route)
-  for (let d = 2700; d < total - 80; d += 46) {
+  for (let d = 900; d < total - 40; d += 22) {
     const s = sampleAtDistance(route, d)
-    const side = d % 92 < 46 ? 1 : -1
-    const dist = 92 + ((d * 13) % 70)
+    const side = d % 44 < 22 ? 1 : -1
+    const dist = 38 + ((d * 13) % 28)
     let kind: Tree['kind'] = 'pine'
     if (s.biome === 'headlands') kind = d % 3 === 0 ? 'cypress' : 'pine'
     if (s.biome === 'redwoods') kind = 'redwood'
     if (s.biome === 'coast') kind = d % 2 === 0 ? 'cypress' : 'pine'
+    if (s.biome === 'palace') kind = d % 2 === 0 ? 'willow' as Tree['kind'] : 'pine'
     trees.push({
       x: s.x + s.nx * side * dist,
       y: s.y + s.ny * side * dist,
       kind,
-      scale: kind === 'redwood' ? 1.5 + ((d * 7) % 10) / 12 : 0.9 + ((d * 3) % 8) / 16,
+      scale: 1,
     })
   }
+  trees.push({ x: 520, y: 230, kind: 'willow' as Tree['kind'], scale: 1 })
+  trees.push({ x: 610, y: 250, kind: 'willow' as Tree['kind'], scale: 1 })
+  trees.push({ x: 500, y: 290, kind: 'willow' as Tree['kind'], scale: 1 })
   return trees
 }
 
 export function buildPickups(route: RouteSample[]): Pickup[] {
-  const clueAt = [0.58, 0.7, 0.81, 0.9]
+  const clueAt = [0.16, 0.34, 0.58, 0.78]
   const pickups: Pickup[] = clueAt.map((p, i) => {
     const pos = pointAlong(route, p, 0)
     return { id: `clue-${i}`, kind: 'clue', x: pos.x, y: pos.y, clueIndex: i, collected: false, bob: i }
   })
 
   const extras: Array<{ kind: Pickup['kind']; p: number; lane: number }> = [
-    { kind: 'treat', p: 0.22, lane: 22 },
-    { kind: 'coffee', p: 0.33, lane: -20 },
-    { kind: 'star', p: 0.41, lane: 16 },
-    { kind: 'treat', p: 0.5, lane: -22 },
-    { kind: 'coffee', p: 0.63, lane: 20 },
-    { kind: 'star', p: 0.67, lane: -16 },
-    { kind: 'treat', p: 0.75, lane: 18 },
-    { kind: 'coffee', p: 0.78, lane: -18 },
-    { kind: 'star', p: 0.85, lane: 14 },
-    { kind: 'treat', p: 0.93, lane: -16 },
+    { kind: 'treat', p: 0.22, lane: 10 },
+    { kind: 'coffee', p: 0.4, lane: -10 },
+    { kind: 'star', p: 0.48, lane: 8 },
+    { kind: 'treat', p: 0.66, lane: -10 },
+    { kind: 'coffee', p: 0.72, lane: 10 },
+    { kind: 'star', p: 0.86, lane: -8 },
   ]
 
   extras.forEach((e, i) => {
@@ -225,13 +229,9 @@ export function buildPickups(route: RouteSample[]): Pickup[] {
 
 export function buildObstacles(route: RouteSample[]): Obstacle[] {
   const spots: Array<{ kind: Obstacle['kind']; p: number; lane: number }> = [
-    { kind: 'camper', p: 0.61, lane: 28 },
-    { kind: 'fog', p: 0.66, lane: 0 },
-    { kind: 'otter', p: 0.73, lane: -46 },
-    { kind: 'camper', p: 0.79, lane: -26 },
-    { kind: 'fog', p: 0.84, lane: 8 },
-    { kind: 'camper', p: 0.88, lane: 24 },
-    { kind: 'otter', p: 0.92, lane: 48 },
+    { kind: 'camper', p: 0.62, lane: 12 },
+    { kind: 'fog', p: 0.68, lane: 0 },
+    { kind: 'camper', p: 0.8, lane: -12 },
   ]
   return spots.map((s, i) => {
     const sample = sampleAtDistance(route, s.p * routeLength(route))
@@ -246,7 +246,55 @@ export function buildObstacles(route: RouteSample[]): Obstacle[] {
   })
 }
 
-export const PALACE = { x: 980, y: 340 }
-export const BRIDGE_START = 0.195
-export const BRIDGE_END_PROGRESS = 0.345
-export const FINISH_PROGRESS = 0.985
+export function tileAt(route: RouteSample[], wx: number, wy: number): TileId {
+  const tx = Math.floor(wx / TILE)
+  const ty = Math.floor(wy / TILE)
+  const cx = tx * TILE + 8
+  const cy = ty * TILE + 8
+
+  if (wy < 24 && wx < 460) return 'water'
+  if (wy < 40 && wx < 460) return hash2(tx, ty) > 0.45 ? 'sand' : 'water'
+
+  const near = nearestOnRoute(route, cx, cy)
+  const dist = Math.abs(near.offset)
+  const biome = near.sample.biome
+
+  if (biome === 'bridge') {
+    if (dist < 22) return dist < 4 && ty % 2 === 0 ? 'asphaltLine' : 'bridge'
+    return 'water'
+  }
+
+  if (biome === 'palace') {
+    const dx = cx - PALACE.x
+    const dy = cy - PALACE.y
+    if (dx * dx / 3600 + dy * dy / 1600 < 1) return 'water'
+  }
+
+  if (dist < 18) {
+    if (biome === 'marina') return dist < 3 && ty % 2 === 0 ? 'asphaltLine' : 'asphalt'
+    return dist < 3 && (tx + ty) % 2 === 0 ? 'asphaltLine' : 'asphalt'
+  }
+  if (dist < 28) {
+    if (biome === 'marina') return 'sidewalk'
+    if (biome === 'headlands' || biome === 'coast') return 'sand'
+    return 'dirt'
+  }
+
+  if (biome === 'marina') {
+    if (wy > 140) return hash2(tx, ty) > 0.7 ? 'flower' : 'grass'
+    return 'cobble'
+  }
+  if (biome === 'redwoods') return hash2(tx >> 2, ty >> 2) > 0.72 ? 'redwoodFloor' : 'grass2'
+  if (biome === 'headlands') return hash2(tx >> 2, ty >> 2) > 0.78 ? 'cliff' : 'grass3'
+  if (biome === 'coast') {
+    if (near.offset > 40) return 'water'
+    return hash2(tx >> 2, ty >> 2) > 0.8 ? 'sand' : 'grass'
+  }
+  if (biome === 'palace') return hash2(tx, ty) > 0.75 ? 'flower' : 'grass2'
+  return hash2(tx, ty) > 0.82 ? 'flower' : 'grass'
+}
+
+export const PALACE = { x: 430, y: 214 }
+export const BRIDGE_START = 0.24
+export const BRIDGE_END_PROGRESS = 0.46
+export const FINISH_PROGRESS = 0.97

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { GameEngine } from './game/engine'
 import { drawWorld } from './game/render'
 import type { HudSnapshot, Phase } from './game/types'
+import { DialogueBox } from './ui/DialogueBox'
 import { Hud } from './ui/Hud'
 import { MissionPassed } from './ui/MissionPassed'
 import { MobileControls } from './ui/MobileControls'
@@ -17,12 +18,16 @@ const EMPTY_HUD: HudSnapshot = {
   radio: 'sunset',
   muted: false,
   nearCar: false,
+  nearChest: false,
   speedMph: 0,
   progress: 0,
   toast: null,
   fridaPop: null,
   turboBanner: false,
   canClaim: false,
+  dialogue: null,
+  dayLabel: 'Fri. Dec 25',
+  hearts: 1,
   minimap: { player: { x: 0, y: 0 }, heading: 0, route: [], blips: [], startLabel: '2255 N Point St', destLabel: '???' },
 }
 
@@ -39,7 +44,7 @@ export default function App() {
     const engine = new GameEngine()
     engineRef.current = engine
     engine.phase = 'title'
-    const boot = window.setTimeout(() => setReady(true), 2400)
+    const boot = window.setTimeout(() => setReady(true), 900)
 
     const canvas = canvasRef.current
     if (!canvas) return
@@ -47,14 +52,13 @@ export default function App() {
     if (!ctx) return
 
     const resize = () => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1)
       const w = window.innerWidth
       const h = window.innerHeight
-      canvas.width = Math.floor(w * dpr)
-      canvas.height = Math.floor(h * dpr)
+      canvas.width = w
+      canvas.height = h
       canvas.style.width = `${w}px`
       canvas.style.height = `${h}px`
-      engine.resize(w, h, dpr)
+      engine.resize(w, h, 1)
     }
     resize()
     window.addEventListener('resize', resize)
@@ -87,10 +91,13 @@ export default function App() {
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
 
+    const params = new URLSearchParams(window.location.search)
+    const scene = params.get('scene')
+
     let last = performance.now()
     let raf = 0
     const loop = (now: number) => {
-      const dt = (now - last) / 1000
+      const dt = Math.max(0, (now - last) / 1000)
       last = now
       engine.update(dt)
       drawWorld(ctx, engine.renderState())
@@ -100,13 +107,13 @@ export default function App() {
         subtitle: snap.subtitle,
         clues: snap.clues,
         cozy: snap.cozyStars,
-        radio: snap.radio,
         muted: snap.muted,
         near: snap.nearCar,
+        chest: snap.nearChest,
         toast: snap.toast,
         frida: snap.fridaPop?.text,
         turbo: snap.turboBanner,
-        claim: snap.canClaim,
+        dialogue: snap.dialogue?.text,
         mph: snap.speedMph,
         px: Math.round(snap.minimap.player.x),
         py: Math.round(snap.minimap.player.y),
@@ -120,7 +127,30 @@ export default function App() {
     }
     raf = requestAnimationFrame(loop)
 
+    const api = engine as GameEngine & {
+      debugScene?: (name: string) => void
+    }
+    api.debugScene = (name: string) => {
+      engine.phase = 'onfoot'
+      engine.dialogue = null
+      engine.dialogueQueue = []
+      if (name === 'foot') return
+      if (name === 'palace') engine.jumpTo(0.16)
+      if (name === 'bridge') engine.jumpTo(0.32)
+      if (name === 'turbo') engine.jumpTo(0.62)
+      if (name === 'arrive') engine.jumpArrive()
+      if (name === 'reveal') {
+        engine.jumpArrive()
+        engine.dialogue = null
+        engine.dialogueQueue = []
+        engine.phase = 'reveal'
+      }
+    }
     ;(window as unknown as { __gtc?: GameEngine }).__gtc = engine
+
+    if (scene) {
+      window.setTimeout(() => api.debugScene?.(scene), 400)
+    }
 
     return () => {
       window.clearTimeout(boot)
@@ -154,25 +184,29 @@ export default function App() {
       )}
       <Hud
         hud={hud}
-        onRadio={() => engine?.cycleRadio()}
         onMute={() => {
           engine?.toggleMute()
           setMuted((m) => !m)
         }}
       />
+      <DialogueBox
+        line={hud.dialogue}
+        onAdvance={() => {
+          engine?.queueEnter()
+        }}
+      />
       <MobileControls
         visible={playing}
         nearCar={hud.nearCar}
+        nearChest={hud.nearChest}
         driving={driving}
         onStick={(x, y) => engine?.setInput({ stickX: x, stickY: y })}
         onEnter={(down) => {
           engine?.setInput({ enter: down })
           if (down) engine?.queueEnter()
         }}
-        onHorn={(down) => engine?.setInput({ horn: down })}
-        onRadio={() => engine?.cycleRadio()}
       />
-      <MissionPassed visible={phase === 'passed'} canClaim={hud.canClaim} onClaim={() => engine?.claimReward()} />
+      <MissionPassed visible={phase === 'passed'} />
       <RevealCard
         visible={phase === 'reveal'}
         onReplay={() => {

@@ -5,6 +5,7 @@ export type Phase =
   | 'entering'
   | 'driving'
   | 'turbo'
+  | 'arrive'
   | 'passed'
   | 'reveal'
 
@@ -41,7 +42,7 @@ export interface Building {
 export interface Tree {
   x: number
   y: number
-  kind: 'palm' | 'pine' | 'redwood' | 'cypress'
+  kind: 'palm' | 'pine' | 'redwood' | 'cypress' | 'willow'
   scale: number
 }
 
@@ -101,6 +102,11 @@ export interface FridaPop {
   life: number
 }
 
+export interface DialogueLine {
+  speaker: 'marc' | 'frida' | 'emilie'
+  text: string
+}
+
 export interface HudSnapshot {
   phase: Phase
   subtitle: string
@@ -110,12 +116,16 @@ export interface HudSnapshot {
   radio: RadioId
   muted: boolean
   nearCar: boolean
+  nearChest: boolean
   speedMph: number
   progress: number
   toast: string | null
   fridaPop: FridaPop | null
   turboBanner: boolean
   canClaim: boolean
+  dialogue: DialogueLine | null
+  dayLabel: string
+  hearts: number
   minimap: {
     player: Vec2
     heading: number

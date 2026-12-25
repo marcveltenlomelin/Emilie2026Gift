@@ -9,11 +9,13 @@ export function Minimap({ hud }: { hud: HudSnapshot }) {
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
+    ctx.imageSmoothingEnabled = false
     const w = canvas.width
     const h = canvas.height
-    ctx.clearRect(0, 0, w, h)
-    ctx.fillStyle = 'rgba(8,10,18,0.82)'
+    ctx.fillStyle = '#3d2818'
     ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#fce8b2'
+    ctx.fillRect(3, 3, w - 6, h - 6)
 
     const pts = hud.minimap.route
     if (pts.length < 2) return
@@ -27,7 +29,7 @@ export function Minimap({ hud }: { hud: HudSnapshot }) {
       maxX = Math.max(maxX, p.x)
       maxY = Math.max(maxY, p.y)
     }
-    const pad = 16
+    const pad = 10
     const sx = (w - pad * 2) / Math.max(1, maxX - minX)
     const sy = (h - pad * 2) / Math.max(1, maxY - minY)
     const scale = Math.min(sx, sy)
@@ -36,10 +38,8 @@ export function Minimap({ hud }: { hud: HudSnapshot }) {
       y: pad + (y - minY) * scale,
     })
 
-    ctx.strokeStyle = '#c44dff'
-    ctx.lineWidth = 3
-    ctx.shadowColor = '#c44dff'
-    ctx.shadowBlur = 8
+    ctx.strokeStyle = '#c47858'
+    ctx.lineWidth = 2
     ctx.beginPath()
     const first = map(pts[0].x, pts[0].y)
     ctx.moveTo(first.x, first.y)
@@ -48,35 +48,24 @@ export function Minimap({ hud }: { hud: HudSnapshot }) {
       ctx.lineTo(m.x, m.y)
     }
     ctx.stroke()
-    ctx.shadowBlur = 0
 
     for (const b of hud.minimap.blips) {
       const m = map(b.x, b.y)
-      ctx.fillStyle = b.kind === 'clue' ? '#ffd56a' : b.kind === 'palace' ? '#7ad7e0' : '#8ec8e8'
-      ctx.beginPath()
-      ctx.arc(m.x, m.y, 3.2, 0, Math.PI * 2)
-      ctx.fill()
+      ctx.fillStyle = b.kind === 'clue' ? '#c49828' : b.kind === 'palace' ? '#3a7eae' : '#7eb8d8'
+      ctx.fillRect(m.x - 2, m.y - 2, 4, 4)
     }
 
     const player = map(hud.minimap.player.x, hud.minimap.player.y)
-    ctx.save()
-    ctx.translate(player.x, player.y)
-    ctx.rotate(hud.minimap.heading + Math.PI / 2)
-    ctx.fillStyle = '#fff'
-    ctx.beginPath()
-    ctx.moveTo(0, -6)
-    ctx.lineTo(4, 5)
-    ctx.lineTo(-4, 5)
-    ctx.fill()
-    ctx.restore()
+    ctx.fillStyle = '#2a1a12'
+    ctx.fillRect(player.x - 2, player.y - 2, 4, 4)
   }, [hud])
 
   return (
     <div className="minimap">
-      <canvas ref={ref} width={168} height={168} />
+      <canvas ref={ref} width={96} height={96} />
       <div className="minimap-labels">
-        <span>{hud.minimap.startLabel}</span>
-        <span>{hud.minimap.destLabel}</span>
+        <span>2255 N Point</span>
+        <span>???</span>
       </div>
     </div>
   )

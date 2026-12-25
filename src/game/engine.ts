@@ -1,9 +1,10 @@
 import { GameAudio, RADIO_ORDER } from '../audio/engine'
-import type { Floater, HudSnapshot, InputState, Particle, Phase, RadioId, Toast, Vec2 } from './types'
+import type { DialogueLine, Floater, HudSnapshot, InputState, Particle, Phase, RadioId, Toast, Vec2 } from './types'
 import {
   BRIDGE_END_PROGRESS,
   BRIDGE_START,
   CAR_PARK,
+  CHEST,
   CLUE_TEXTS,
   DRIVE_MAX,
   FINISH_PROGRESS,
@@ -22,14 +23,21 @@ import {
 } from './world'
 
 const SUBTITLES = {
-  onfoot: 'Walk to your baby blue Honda CR-V and get in to start the Christmas road trip.',
+  onfoot: 'Walk to the baby blue CR-V and press E to get in.',
   marina: 'Cruise through the Marina. Palace of Fine Arts is just ahead.',
-  palace: 'Palace of Fine Arts on the left. Golden Gate Bridge coming up.',
+  palace: 'Palace of Fine Arts on the left. The bridge is coming up.',
   bridge: 'Crossing the Golden Gate Bridge. Destination: ???',
-  turbo: 'Highway 1 north. Collect the golden clues. Destination still ???',
-  clue4: 'Last clue locked in. Follow the purple GPS to the finish.',
-  finish: 'You made it. Christmas getaway unlocked.',
+  turbo: 'TURBO COASTAL CRUISE! Collect the golden clues. Destination still ???',
+  clue4: 'Last clue locked in. Follow the road to the overlook.',
+  arrive: 'Walk to the glowing gift chest with Marc and Frida.',
+  finish: 'You made it. Open the Christmas keepsake.',
 }
+
+const OPENING: DialogueLine[] = [
+  { speaker: 'marc', text: 'Hey Emilie — hop in the baby blue CR-V. I packed a Christmas surprise.' },
+  { speaker: 'frida', text: 'Woof! Road trip! I already claimed the back seat.' },
+  { speaker: 'marc', text: 'Walk over to the car and press E. Destination stays classified.' },
+]
 
 export class GameEngine {
   readonly audio = new GameAudio()
@@ -50,13 +58,13 @@ export class GameEngine {
   toasts: Toast[] = []
 
   emilie = { x: SPAWN.x, y: SPAWN.y, facing: 0, walk: 0 }
-  marc = { x: SPAWN.x - 22, y: SPAWN.y + 10, facing: 0, walk: 0 }
-  frida = { x: SPAWN.x - 18, y: SPAWN.y + 24, facing: 0, walk: 0, wag: 0 }
+  marc = { x: SPAWN.x - 16, y: SPAWN.y + 6, facing: 0, walk: 0 }
+  frida = { x: SPAWN.x - 12, y: SPAWN.y + 14, facing: 0, walk: 0, wag: 0 }
   car = { x: CAR_PARK.x, y: CAR_PARK.y, heading: CAR_PARK.heading, speed: 0, lights: false, brake: false, occupied: false }
 
   camX = SPAWN.x
   camY = SPAWN.y
-  zoom = 1.18
+  zoom = 1
   rot = 0
   input: InputState = { up: false, down: false, left: false, right: false, enter: false, horn: false, radio: false, stickX: 0, stickY: 0 }
 
@@ -66,6 +74,7 @@ export class GameEngine {
   subtitle = SUBTITLES.onfoot
   destination = '???'
   nearCar = false
+  nearChest = false
   progress = 0
   turboBanner = 0
   passedTimer = 0
@@ -82,6 +91,9 @@ export class GameEngine {
   floaterId = 1
   slowMo = 1
   finishGlow = 0
+  dialogueQueue: DialogueLine[] = []
+  dialogue: DialogueLine | null = null
+  fridaHeart = 0
   private enterHeld = false
 
   resize(width: number, height: number, dpr: number): void {
@@ -104,6 +116,9 @@ export class GameEngine {
     this.audio.setMuted(this.audio.muted)
     this.phase = 'onfoot'
     this.subtitle = SUBTITLES.onfoot
+    this.dialogueQueue = [...OPENING]
+    this.advanceDialogue()
+    this.audio.setRadio(this.radio)
   }
 
   toggleMute(): void {
@@ -124,6 +139,56 @@ export class GameEngine {
     if (this.phase === 'passed') this.phase = 'reveal'
   }
 
+  jumpTo(progress: number, driving = true): void {
+    const pos = pointAlong(this.route, progress, 0)
+    const sample = nearestOnRoute(this.route, pos.x, pos.y).sample
+    this.dialogue = null
+    this.dialogueQueue = []
+    this.car.occupied = driving
+    this.car.x = pos.x
+    this.car.y = pos.y
+    this.car.heading = Math.atan2(sample.ty, sample.tx)
+    this.car.speed = 0
+    this.car.lights = driving
+    this.emilie.x = pos.x
+    this.emilie.y = pos.y
+    this.camX = pos.x
+    this.camY = pos.y
+    this.progress = progress
+    if (progress >= BRIDGE_END_PROGRESS) {
+      this.phase = 'turbo'
+      this.subtitle = SUBTITLES.turbo
+    } else if (driving) {
+      this.phase = 'driving'
+      this.subtitle = progress > BRIDGE_START ? SUBTITLES.bridge : progress > 0.1 ? SUBTITLES.palace : SUBTITLES.marina
+    } else this.phase = 'onfoot'
+    if (driving) {
+      this.audio.startEngine()
+      this.audio.setRadio(this.radio)
+    }
+  }
+
+  jumpArrive(): void {
+    this.dialogue = null
+    this.dialogueQueue = []
+    this.phase = 'arrive'
+    this.car.occupied = false
+    this.car.x = INN_PARK.x
+    this.car.y = INN_PARK.y
+    this.car.speed = 0
+    this.emilie = { x: CHEST.x - 28, y: CHEST.y + 18, facing: 0, walk: 0 }
+    this.marc = { x: CHEST.x - 44, y: CHEST.y + 22, facing: 0, walk: 0 }
+    this.frida = { x: CHEST.x - 36, y: CHEST.y + 30, facing: 0, walk: 0, wag: 0 }
+    this.camX = CHEST.x
+    this.camY = CHEST.y
+    this.subtitle = SUBTITLES.arrive
+    this.dialogueQueue = [
+      { speaker: 'marc', text: 'We made it. Walk up to the gift chest on the overlook.' },
+      { speaker: 'frida', text: 'Woof! I smell ocean air and Christmas.' },
+    ]
+    this.advanceDialogue()
+  }
+
   replay(): void {
     this.audio.stopEngine()
     this.audio.setRadio('mute')
@@ -137,12 +202,12 @@ export class GameEngine {
     this.floaters = []
     this.toasts = []
     this.emilie = { x: SPAWN.x, y: SPAWN.y, facing: 0, walk: 0 }
-    this.marc = { x: SPAWN.x - 22, y: SPAWN.y + 10, facing: 0, walk: 0 }
-    this.frida = { x: SPAWN.x - 18, y: SPAWN.y + 24, facing: 0, walk: 0, wag: 0 }
+    this.marc = { x: SPAWN.x - 16, y: SPAWN.y + 6, facing: 0, walk: 0 }
+    this.frida = { x: SPAWN.x - 12, y: SPAWN.y + 14, facing: 0, walk: 0, wag: 0 }
     this.car = { x: CAR_PARK.x, y: CAR_PARK.y, heading: CAR_PARK.heading, speed: 0, lights: false, brake: false, occupied: false }
     this.camX = SPAWN.x
     this.camY = SPAWN.y
-    this.zoom = 1.18
+    this.zoom = 1
     this.rot = 0
     this.clues = [null, null, null, null]
     this.cozy = 1
@@ -150,6 +215,7 @@ export class GameEngine {
     this.subtitle = SUBTITLES.onfoot
     this.destination = '???'
     this.nearCar = false
+    this.nearChest = false
     this.progress = 0
     this.turboBanner = 0
     this.passedTimer = 0
@@ -159,18 +225,31 @@ export class GameEngine {
     this.bridgeBarked = false
     this.slowMo = 1
     this.finishGlow = 0
+    this.dialogue = null
+    this.dialogueQueue = []
+    this.fridaHeart = 0
     this.phase = 'title'
   }
 
   update(dtRaw: number): void {
-    const dt = Math.min(0.033, dtRaw) * this.slowMo
-    this.time += dtRaw
+    const dt = Math.min(0.033, Math.max(0, dtRaw)) * this.slowMo
+    this.time += Math.max(0, dtRaw)
     if (this.phase === 'boot' || this.phase === 'title' || this.phase === 'reveal') {
       this.tickFx(dtRaw)
       return
     }
 
-    if (this.phase === 'onfoot') this.updateFoot(dt)
+    if (this.dialogue) {
+      const want = this.input.enter || this.enterQueued
+      if (want && !this.enterHeld) this.advanceDialogue()
+      this.enterHeld = this.input.enter
+      if (!this.input.enter) this.enterQueued = false
+      this.tickFx(dtRaw)
+      this.updateCamera(dtRaw)
+      return
+    }
+
+    if (this.phase === 'onfoot' || this.phase === 'arrive') this.updateFoot(dt)
     if (this.phase === 'entering') this.updateEnter(dt)
     if (this.phase === 'driving' || this.phase === 'turbo' || this.phase === 'passed') this.updateDrive(dt)
 
@@ -180,25 +259,28 @@ export class GameEngine {
   }
 
   snapshot(): HudSnapshot {
-    const dest = this.clues[3] ? 'MENDOCINO' : '???'
     return {
       phase: this.phase,
       subtitle: this.subtitle,
-      destination: dest,
+      destination: '???',
       cozyStars: this.cozy,
       clues: this.clues,
       radio: this.radio,
       muted: this.audio.muted,
       nearCar: this.nearCar,
-      speedMph: Math.round(Math.abs(this.car.speed) * 0.42),
+      nearChest: this.nearChest,
+      speedMph: Math.round(Math.abs(this.car.speed) * 0.7),
       progress: this.progress,
       toast: this.toasts[0]?.text ?? null,
       fridaPop: this.fridaPop,
       turboBanner: this.turboBanner > 0,
       canClaim: this.canClaim,
+      dialogue: this.dialogue,
+      dayLabel: 'Fri. Dec 25',
+      hearts: this.cozy,
       minimap: {
-        player: this.phase === 'onfoot' || this.phase === 'entering' ? { x: this.emilie.x, y: this.emilie.y } : { x: this.car.x, y: this.car.y },
-        heading: this.phase === 'onfoot' ? this.emilie.facing : this.car.heading,
+        player: this.phase === 'onfoot' || this.phase === 'entering' || this.phase === 'arrive' ? { x: this.emilie.x, y: this.emilie.y } : { x: this.car.x, y: this.car.y },
+        heading: this.phase === 'onfoot' || this.phase === 'arrive' ? this.emilie.facing : this.car.heading,
         route: this.route.filter((_, i) => i % 8 === 0).map((p) => ({ x: p.x, y: p.y })),
         blips: [
           { x: CAR_PARK.x, y: CAR_PARK.y, kind: 'car' },
@@ -206,7 +288,7 @@ export class GameEngine {
           ...this.pickups.filter((p) => !p.collected && p.kind === 'clue').map((p) => ({ x: p.x, y: p.y, kind: 'clue' })),
         ],
         startLabel: '2255 N Point St',
-        destLabel: dest,
+        destLabel: '???',
       },
     }
   }
@@ -233,13 +315,22 @@ export class GameEngine {
       marc: this.marc,
       frida: this.frida,
       car: this.car,
-      onFoot: this.phase === 'onfoot' || this.phase === 'entering',
+      onFoot: this.phase === 'onfoot' || this.phase === 'entering' || this.phase === 'arrive',
+      arrive: this.phase === 'arrive',
       turbo: this.phase === 'turbo',
       headlights: this.car.lights,
       fogPulse: this.time,
       finishGlow: this.finishGlow,
-      showFinishName: Boolean(this.clues[3]),
+      showFinishName: false,
+      fridaHeart: this.fridaHeart > 0,
     }
+  }
+
+  private advanceDialogue(): void {
+    const next = this.dialogueQueue.shift() ?? null
+    this.dialogue = next
+    if (next) this.audio.blipTalk()
+    else this.enterHeld = true
   }
 
   private updateFoot(dt: number): void {
@@ -259,17 +350,36 @@ export class GameEngine {
         this.audio.footstep()
       }
     }
-    this.emilie.x = clamp(this.emilie.x, -60, 720)
-    this.emilie.y = clamp(this.emilie.y, -20, 170)
-    this.follow(this.marc, this.emilie.x - 22, this.emilie.y + 10, dt, 96)
-    this.follow(this.frida, this.marc.x - 18, this.marc.y + 16, dt, 108)
+    if (this.phase === 'onfoot') {
+      this.emilie.x = clamp(this.emilie.x, 24, 400)
+      this.emilie.y = clamp(this.emilie.y, 88, 146)
+    } else {
+      this.emilie.x = clamp(this.emilie.x, 520, 680)
+      this.emilie.y = clamp(this.emilie.y, 1620, 1740)
+    }
+    this.follow(this.marc, this.emilie.x - 14, this.emilie.y + 6, dt, 48)
+    this.follow(this.frida, this.marc.x - 12, this.marc.y + 10, dt, 54)
     this.frida.wag += dt * 10
-    this.nearCar = Math.hypot(this.emilie.x - this.car.x, this.emilie.y - this.car.y) < 78
-    if (this.nearCar) this.subtitle = 'Press E / Space / Enter or tap ENTER CR-V to hop in.'
-    else this.subtitle = SUBTITLES.onfoot
+    if (this.fridaHeart > 0) this.fridaHeart -= dt
+    if (Math.random() < dt * 0.15) {
+      this.fridaHeart = 1.2
+      this.audio.bark()
+    }
+
+    this.nearCar = this.phase === 'onfoot' && Math.hypot(this.emilie.x - this.car.x, this.emilie.y - this.car.y) < 28
+    this.nearChest = this.phase === 'arrive' && Math.hypot(this.emilie.x - CHEST.x, this.emilie.y - CHEST.y) < 26
+    if (this.phase === 'onfoot') {
+      this.subtitle = this.nearCar ? 'Press E or tap GET IN to hop in the CR-V.' : SUBTITLES.onfoot
+    } else {
+      this.subtitle = this.nearChest ? 'Press E or tap OPEN to open the Christmas gift.' : SUBTITLES.arrive
+    }
 
     const wantEnter = this.input.enter || this.enterQueued
     if (this.nearCar && wantEnter && !this.enterHeld) this.beginEnter()
+    if (this.nearChest && wantEnter && !this.enterHeld) {
+      this.phase = 'reveal'
+      this.audio.fanfare()
+    }
     this.enterHeld = this.input.enter
     if (!this.input.enter) this.enterQueued = false
   }
@@ -282,11 +392,10 @@ export class GameEngine {
   }
 
   private updateEnter(dt: number): void {
-    this.follow(this.emilie, this.car.x, this.car.y, dt, 160)
-    this.follow(this.marc, this.car.x - 8, this.car.y + 6, dt, 160)
-    this.follow(this.frida, this.car.x - 14, this.car.y + 10, dt, 160)
-    this.zoom += (0.92 - this.zoom) * Math.min(1, dt * 2.2)
-    if (Math.hypot(this.emilie.x - this.car.x, this.emilie.y - this.car.y) < 8) {
+    this.follow(this.emilie, this.car.x, this.car.y, dt, 90)
+    this.follow(this.marc, this.car.x - 6, this.car.y + 4, dt, 90)
+    this.follow(this.frida, this.car.x - 10, this.car.y + 8, dt, 90)
+    if (Math.hypot(this.emilie.x - this.car.x, this.emilie.y - this.car.y) < 6) {
       this.phase = 'driving'
       this.car.lights = true
       this.audio.engineStart()
@@ -300,14 +409,8 @@ export class GameEngine {
   private updateDrive(dt: number): void {
     if (this.phase === 'passed') {
       this.car.speed *= 0.92
-      this.car.x += Math.cos(this.car.heading) * this.car.speed * dt
-      this.car.y += Math.sin(this.car.heading) * this.car.speed * dt
-      this.passedTimer += dt / Math.max(0.2, this.slowMo)
-      this.finishGlow = 1
-      this.slowMo += (0.28 - this.slowMo) * 0.08
-      if (this.passedTimer > 2.5) this.canClaim = true
-      if (this.passedTimer > 5.2) this.phase = 'reveal'
-      this.spawnFireworks(dt)
+      this.passedTimer += dt
+      if (this.passedTimer > 0.8) this.beginArrive()
       return
     }
 
@@ -315,33 +418,28 @@ export class GameEngine {
     const throttle = (this.input.up ? 1 : 0) + Math.max(0, -this.input.stickY)
     const brake = (this.input.down ? 1 : 0) + Math.max(0, this.input.stickY)
     const steer = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0) + this.input.stickX
-    const auto = throttle < 0.1 && brake < 0.1 ? 0.42 : 0
+    const auto = throttle < 0.1 && brake < 0.1 ? 0.55 : 0
 
-    if (throttle + auto > 0) this.car.speed += (max - this.car.speed) * Math.min(1, dt * (1.4 + throttle))
-    if (brake > 0.1) this.car.speed -= 420 * brake * dt
+    if (throttle + auto > 0) this.car.speed += (max - this.car.speed) * Math.min(1, dt * (1.6 + throttle))
+    if (brake > 0.1) this.car.speed -= 180 * brake * dt
     this.car.speed *= 1 - dt * 0.35
-    this.car.speed = clamp(this.car.speed, -40, max)
+    this.car.speed = clamp(this.car.speed, -20, max)
     this.car.brake = brake > 0.1
 
-    const turn = steer * (1.8 + Math.abs(this.car.speed) * 0.004) * dt
+    const turn = steer * (1.8 + Math.abs(this.car.speed) * 0.01) * dt
     this.car.heading += turn * Math.sign(this.car.speed || 1)
 
     const near = nearestOnRoute(this.route, this.car.x, this.car.y)
     const roadHeading = Math.atan2(near.sample.ty, near.sample.tx)
-    this.car.heading = lerpAngle(this.car.heading, roadHeading, dt * (this.phase === 'turbo' ? 1.6 : 1.15))
-    this.car.x += near.sample.nx * -near.offset * Math.min(1, dt * 2.4)
-    this.car.y += near.sample.ny * -near.offset * Math.min(1, dt * 2.4)
+    this.car.heading = lerpAngle(this.car.heading, roadHeading, dt * (this.phase === 'turbo' ? 2.2 : 1.6))
+    this.car.x += near.sample.nx * -near.offset * Math.min(1, dt * 3)
+    this.car.y += near.sample.ny * -near.offset * Math.min(1, dt * 3)
 
     this.car.x += Math.cos(this.car.heading) * this.car.speed * dt
     this.car.y += Math.sin(this.car.heading) * this.car.speed * dt
 
-    if (Math.abs(steer) > 0.4 && Math.abs(this.car.speed) > 80) {
-      this.tireMarks.push({ x: this.car.x, y: this.car.y })
-      if (this.tireMarks.length > 80) this.tireMarks.shift()
-    }
-
     this.progress = near.sample.dist / routeLength(this.route)
-    this.audio.setEngineSpeed(Math.abs(this.car.speed) * 0.42, this.phase === 'turbo')
+    this.audio.setEngineSpeed(Math.abs(this.car.speed) * 0.7, this.phase === 'turbo')
     this.updateStoryBeats()
     this.collectPickups()
     this.hitObstacles()
@@ -351,15 +449,15 @@ export class GameEngine {
   }
 
   private updateStoryBeats(): void {
-    if (!this.palaceBarked && Math.hypot(this.car.x - PALACE.x, this.car.y - PALACE.y) < 280) {
+    if (!this.palaceBarked && Math.hypot(this.car.x - PALACE.x, this.car.y - PALACE.y) < 90) {
       this.palaceBarked = true
       this.subtitle = SUBTITLES.palace
-      this.popFrida('FRIDA: Woof! Ducks at the Palace of Fine Arts!')
+      this.popFrida('Woof! Ducks at the Palace of Fine Arts!')
     }
     if (this.progress > BRIDGE_START && this.progress < BRIDGE_END_PROGRESS) this.subtitle = SUBTITLES.bridge
     if (!this.bridgeBarked && this.progress > BRIDGE_START + 0.02) {
       this.bridgeBarked = true
-      this.popFrida('FRIDA: The bridge is so tall!')
+      this.popFrida('The bridge is so tall!')
     }
     if (this.phase === 'driving' && this.progress >= BRIDGE_END_PROGRESS) {
       this.phase = 'turbo'
@@ -374,29 +472,23 @@ export class GameEngine {
   private collectPickups(): void {
     for (const p of this.pickups) {
       if (p.collected) continue
-      const reach = p.kind === 'clue' ? 58 : 34
+      const reach = p.kind === 'clue' ? 22 : 16
       if (Math.hypot(p.x - this.car.x, p.y - this.car.y) > reach) continue
       p.collected = true
       if (p.kind === 'clue' && p.clueIndex !== undefined) {
         this.clues[p.clueIndex] = CLUE_TEXTS[p.clueIndex]
         this.audio.clue()
-        this.pushToast(`CLUE ${p.clueIndex + 1}: ${CLUE_TEXTS[p.clueIndex]}`)
-        if (p.clueIndex === 3) this.destination = 'FINISH'
+        if (p.clueIndex === 0) this.popFrida('Woof! Ducks at the Palace of Fine Arts!')
+        else this.pushDialogue(p.clueIndex === 1 ? 'marc' : 'frida', CLUE_TEXTS[p.clueIndex])
         this.bumpCozy()
       } else if (p.kind === 'treat') {
         this.audio.treat()
         this.audio.bark()
-        this.popFrida('FRIDA: Treat acquired. Respect +100.')
-        this.spawnFloater('+100 FRIDA RESPECT', this.car.x, this.car.y - 20)
+        this.popFrida('Treat acquired!')
         this.bumpCozy()
-      } else if (p.kind === 'coffee') {
-        this.audio.clue()
-        this.spawnFloater('+ ICED COFFEE', this.car.x, this.car.y - 20)
-        this.pushToast('MARINA FUEL')
       } else {
         this.audio.clue()
-        this.spawnFloater('+ GOLD STAR', this.car.x, this.car.y - 20)
-        this.bumpCozy()
+        this.pushToast(p.kind === 'coffee' ? 'COZY COFFEE' : 'GOLD STAR')
       }
     }
   }
@@ -404,9 +496,9 @@ export class GameEngine {
   private respawnMissedClues(): void {
     for (const p of this.pickups) {
       if (p.collected || p.kind !== 'clue' || p.clueIndex === undefined) continue
-      const clueProgress = [0.58, 0.7, 0.81, 0.9][p.clueIndex]
-      if (this.progress > clueProgress + 0.035) {
-        const ahead = Math.min(0.97, this.progress + 0.04)
+      const clueProgress = [0.16, 0.34, 0.58, 0.78][p.clueIndex]
+      if (this.progress > clueProgress + 0.04) {
+        const ahead = Math.min(0.95, this.progress + 0.03)
         const pos = pointAlong(this.route, ahead, 0)
         p.x = pos.x
         p.y = pos.y
@@ -417,16 +509,16 @@ export class GameEngine {
   private hitObstacles(): void {
     for (const o of this.obstacles) {
       if (o.hit) continue
-      if (Math.hypot(o.x - this.car.x, o.y - this.car.y) > 36) continue
+      if (Math.hypot(o.x - this.car.x, o.y - this.car.y) > 18) continue
       o.hit = true
       this.car.speed *= 0.72
       this.audio.bump()
-      this.pushToast(o.kind === 'camper' ? 'CLASSIC HIGHWAY 1 TRAFFIC' : '2015 CR-V UNFAZED')
+      this.pushToast(o.kind === 'camper' ? 'COASTAL TRAFFIC' : 'CR-V UNFAZED')
     }
   }
 
   private triggerPassed(): void {
-    if (this.phase === 'passed' || this.phase === 'reveal') return
+    if (this.phase === 'passed' || this.phase === 'reveal' || this.phase === 'arrive') return
     for (let i = 0; i < 4; i++) {
       if (!this.clues[i]) {
         this.clues[i] = CLUE_TEXTS[i]
@@ -435,14 +527,29 @@ export class GameEngine {
       }
     }
     this.phase = 'passed'
-    this.slowMo = 0.35
     this.subtitle = SUBTITLES.finish
     this.audio.fanfare()
     this.audio.stopEngine()
     this.cozy = 5
-    this.canClaim = false
     this.passedTimer = 0
     this.burstConfetti()
+  }
+
+  private beginArrive(): void {
+    this.phase = 'arrive'
+    this.car.occupied = false
+    this.car.speed = 0
+    this.car.x = INN_PARK.x
+    this.car.y = INN_PARK.y
+    this.emilie = { x: this.car.x - 18, y: this.car.y + 16, facing: -Math.PI / 2, walk: 0 }
+    this.marc = { x: this.car.x - 30, y: this.car.y + 20, facing: 0, walk: 0 }
+    this.frida = { x: this.car.x - 24, y: this.car.y + 28, facing: 0, walk: 0, wag: 0 }
+    this.subtitle = SUBTITLES.arrive
+    this.dialogueQueue = [
+      { speaker: 'marc', text: 'We made it. Walk up to the gift chest on the overlook.' },
+      { speaker: 'frida', text: 'Woof! I smell ocean air and Christmas.' },
+    ]
+    this.advanceDialogue()
   }
 
   private handleRadioHorn(): void {
@@ -459,17 +566,11 @@ export class GameEngine {
   }
 
   private updateCamera(dt: number): void {
-    const target = this.phase === 'onfoot' || this.phase === 'entering' ? this.emilie : this.car
-    const look = this.phase === 'onfoot' ? 0 : 70
-    const heading = this.phase === 'onfoot' ? 0 : this.car.heading
-    const tx = target.x + Math.cos(heading) * look
-    const ty = target.y + Math.sin(heading) * look
-    this.camX += (tx - this.camX) * Math.min(1, dt * 4)
-    this.camY += (ty - this.camY) * Math.min(1, dt * 4)
-    const targetZoom = this.phase === 'onfoot' ? 1.05 : this.phase === 'turbo' ? 0.72 : 0.84
-    this.zoom += (targetZoom - this.zoom) * Math.min(1, dt * 2)
-    const targetRot = this.phase === 'onfoot' || this.phase === 'entering' ? 0 : heading - Math.PI / 2
-    this.rot = lerpAngle(this.rot, targetRot, dt * 2.4)
+    const target = this.phase === 'onfoot' || this.phase === 'entering' || this.phase === 'arrive' ? this.emilie : this.car
+    this.camX += (target.x - this.camX) * Math.min(1, dt * 5)
+    this.camY += (target.y - this.camY) * Math.min(1, dt * 5)
+    this.rot = 0
+    this.zoom = 1
     if (this.turboBanner > 0) this.turboBanner -= dt
   }
 
@@ -478,14 +579,14 @@ export class GameEngine {
       p.life -= dt
       p.x += p.vx * dt
       p.y += p.vy * dt
-      p.vy += 40 * dt
+      p.vy += 20 * dt
     }
     this.particles = this.particles.filter((p) => p.life > 0)
     for (const t of this.toasts) t.life -= dt
     this.toasts = this.toasts.filter((t) => t.life > 0)
     for (const f of this.floaters) {
       f.life -= dt
-      f.y -= 24 * dt
+      f.y -= 16 * dt
     }
     this.floaters = this.floaters.filter((f) => f.life > 0)
     if (this.fridaPop) {
@@ -494,14 +595,14 @@ export class GameEngine {
     }
     if (this.phase === 'turbo' && Math.random() < 0.4) {
       this.particles.push({
-        x: this.car.x - Math.cos(this.car.heading) * 20,
-        y: this.car.y - Math.sin(this.car.heading) * 20,
-        vx: (Math.random() - 0.5) * 20,
-        vy: (Math.random() - 0.5) * 20,
+        x: this.car.x - Math.cos(this.car.heading) * 16,
+        y: this.car.y - Math.sin(this.car.heading) * 16,
+        vx: (Math.random() - 0.5) * 12,
+        vy: (Math.random() - 0.5) * 12,
         life: 0.35,
         max: 0.35,
         size: 2,
-        color: 'rgba(255,180,220,0.7)',
+        color: '#f0d9a0',
         kind: 'speed',
       })
     }
@@ -521,15 +622,17 @@ export class GameEngine {
 
   private popFrida(text: string): void {
     this.fridaPop = { text, life: 3.2 }
+    this.fridaHeart = 1.4
     this.audio.bark()
+  }
+
+  private pushDialogue(speaker: DialogueLine['speaker'], text: string): void {
+    this.dialogueQueue.push({ speaker, text })
+    if (!this.dialogue) this.advanceDialogue()
   }
 
   private pushToast(text: string): void {
     this.toasts.unshift({ id: this.toastId++, text, life: 2.4 })
-  }
-
-  private spawnFloater(text: string, x: number, y: number): void {
-    this.floaters.push({ id: this.floaterId++, text, x, y, life: 1.4 })
   }
 
   private bumpCozy(): void {
@@ -538,48 +641,30 @@ export class GameEngine {
   }
 
   private burstConfetti(): void {
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 50; i++) {
       this.particles.push({
         x: this.car.x,
         y: this.car.y,
-        vx: (Math.random() - 0.5) * 220,
-        vy: (Math.random() - 0.8) * 220,
+        vx: (Math.random() - 0.5) * 80,
+        vy: (Math.random() - 0.8) * 80,
         life: 2.2,
         max: 2.2,
-        size: 3 + Math.random() * 3,
-        color: ['#ffd56a', '#ff4f8b', '#8ec8e8', '#c44dff', '#fff'][i % 5],
+        size: 2,
+        color: ['#f0d060', '#e05070', '#7eb8d8', '#fffaf0'][i % 4],
         kind: 'confetti',
       })
     }
   }
 
-  private spawnFireworks(dt: number): void {
-    if (Math.random() > dt * 6) return
-    const x = this.car.x + (Math.random() - 0.5) * 180
-    const y = this.car.y - 80 - Math.random() * 80
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2
-      this.particles.push({
-        x,
-        y,
-        vx: Math.cos(a) * 80,
-        vy: Math.sin(a) * 80,
-        life: 0.8,
-        max: 0.8,
-        size: 2.4,
-        color: i % 2 ? '#ffd56a' : '#ff4f8b',
-        kind: 'firework',
-      })
-    }
-  }
-
   private radioLabel(): string {
-    if (this.radio === 'sunset') return '98.1 SUNSET SYNTH FM'
-    if (this.radio === 'frida') return "104.5 FRIDA'S HITS"
-    if (this.radio === 'holiday') return '88.9 HOLIDAY LO-FI'
+    if (this.radio === 'sunset') return 'SUNSET ROAD'
+    if (this.radio === 'frida') return "FRIDA'S HITS"
+    if (this.radio === 'holiday') return 'HOLIDAY LO-FI'
     return 'RADIO OFF'
   }
 }
+
+const INN_PARK = { x: 590, y: 1704 }
 
 function clamp(n: number, a: number, b: number): number {
   return Math.max(a, Math.min(b, n))

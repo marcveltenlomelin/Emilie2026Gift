@@ -96,6 +96,10 @@ export class GameAudio {
     this.blip(180, 0.04, 'triangle', 0.05)
   }
 
+  blipTalk(): void {
+    this.blip(420 + Math.random() * 80, 0.04, 'square', 0.04)
+  }
+
   door(): void {
     this.noiseBurst(0.12, 900, 0.18)
     this.blip(140, 0.08, 'square', 0.08)

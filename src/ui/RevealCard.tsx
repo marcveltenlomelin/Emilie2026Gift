@@ -11,7 +11,10 @@ export function RevealCard({ visible, onReplay }: Props) {
   const drawing = useRef(false)
 
   useEffect(() => {
-    if (!visible) return
+    if (!visible) {
+      setRevealed(false)
+      return
+    }
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
@@ -55,11 +58,11 @@ export function RevealCard({ visible, onReplay }: Props) {
     <div className={`reveal ${revealed ? 'is-open' : ''}`}>
       {revealed && <Confetti />}
       <article className="keepsake" id="keepsake-card">
-        <p className="keepsake-kicker">A CHRISTMAS KEEPSAKE</p>
-        <img className="keepsake-photo" src="/assets/cover-trio.jpg" alt="Marc, Emilie, and Frida" />
+        <p className="keepsake-kicker">CHRISTMAS KEEPSAKE</p>
+        <img className="keepsake-photo" src="/stardew-title.jpg" alt="Marc, Emilie, and Frida" />
         <div className="scratch-wrap">
           <div className="prize">
-            <h2>Hill House at Trailborn Mendocino</h2>
+            <h2>HILL HOUSE AT TRAILBORN MENDOCINO</h2>
             <p className="prize-room">King Ocean View</p>
             <p>Friday, March 12 to Sunday, March 14, 2027 (2 Nights)</p>
             <p className="note">Merry Christmas, Emilie! Pack a cozy sweater (and Frida's leash). I took care of everything. Love, Marc</p>
@@ -84,25 +87,18 @@ export function RevealCard({ visible, onReplay }: Props) {
         </div>
         {!revealed && (
           <button className="ghost-btn" onClick={revealAll}>
-            Tap to Reveal
+            Scratch the gold foil
           </button>
         )}
         {revealed && (
-          <>
-            <div className="pills">
-              <span>Ocean View Room</span>
-              <span>Redwoods & Headlands</span>
-              <span>Frida Included</span>
-            </div>
-            <div className="title-actions">
-              <button className="play-btn" onClick={onReplay}>
-                Replay Mission
-              </button>
-              <button className="ghost-btn" onClick={() => downloadKeepsake()}>
-                Download Keepsake Card
-              </button>
-            </div>
-          </>
+          <div className="title-actions">
+            <button className="play-btn" onClick={onReplay}>
+              Replay Journey
+            </button>
+            <button className="ghost-btn" onClick={() => downloadKeepsake()}>
+              Download Keepsake Card
+            </button>
+          </div>
         )}
       </article>
     </div>
@@ -110,20 +106,19 @@ export function RevealCard({ visible, onReplay }: Props) {
 }
 
 function paintFoil(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-  const g = ctx.createLinearGradient(0, 0, w, h)
-  g.addColorStop(0, '#f6e27a')
-  g.addColorStop(0.35, '#c9972a')
-  g.addColorStop(0.55, '#ffe9a0')
-  g.addColorStop(1, '#b8860b')
   ctx.globalCompositeOperation = 'source-over'
-  ctx.fillStyle = g
+  ctx.fillStyle = '#d4a428'
   ctx.fillRect(0, 0, w, h)
-  ctx.fillStyle = 'rgba(255,255,255,0.18)'
-  for (let i = 0; i < 80; i++) ctx.fillRect((i * 47) % w, (i * 91) % h, 18, 2)
-  ctx.fillStyle = '#6a4a10'
-  ctx.font = `${Math.floor(h * 0.12)}px Bebas Neue, sans-serif`
+  for (let y = 0; y < h; y += 4) {
+    for (let x = 0; x < w; x += 4) {
+      ctx.fillStyle = (x + y) % 8 === 0 ? '#f0d060' : '#c49828'
+      ctx.fillRect(x, y, 4, 4)
+    }
+  }
+  ctx.fillStyle = '#5a341c'
+  ctx.font = `${Math.max(14, Math.floor(h * 0.1))}px "Press Start 2P", monospace`
   ctx.textAlign = 'center'
-  ctx.fillText('SCRATCH TO REVEAL', w / 2, h / 2)
+  ctx.fillText('SCRATCH', w / 2, h / 2)
 }
 
 function scratchedRatio(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement): number {
@@ -144,32 +139,28 @@ function scratchedRatio(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement
 }
 
 async function downloadKeepsake(): Promise<void> {
-  const photo = await loadImage('/assets/cover-trio.jpg')
+  const photo = await loadImage('/stardew-title.jpg')
   const canvas = document.createElement('canvas')
   canvas.width = 1080
   canvas.height = 1620
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  const bg = ctx.createLinearGradient(0, 0, 0, 1620)
-  bg.addColorStop(0, '#2a1638')
-  bg.addColorStop(1, '#120814')
-  ctx.fillStyle = bg
+  ctx.fillStyle = '#3d2818'
   ctx.fillRect(0, 0, 1080, 1620)
-  ctx.fillStyle = '#ffd56a'
-  ctx.font = '700 36px Oswald, sans-serif'
+  ctx.fillStyle = '#fce8b2'
+  ctx.fillRect(40, 40, 1000, 1540)
+  ctx.drawImage(photo, 90, 90, 900, 506)
+  ctx.fillStyle = '#5a341c'
+  ctx.font = '700 42px VT323, monospace'
   ctx.textAlign = 'center'
-  ctx.fillText('A CHRISTMAS KEEPSAKE', 540, 80)
-  ctx.drawImage(photo, 90, 120, 900, 506)
-  ctx.fillStyle = '#fff'
-  ctx.font = '700 48px Bebas Neue, sans-serif'
-  ctx.fillText('Hill House at Trailborn Mendocino', 540, 720)
-  ctx.font = '500 32px Outfit, sans-serif'
-  ctx.fillStyle = '#ffd56a'
-  ctx.fillText('King Ocean View', 540, 780)
-  ctx.fillStyle = '#f4e6d4'
-  ctx.font = '400 26px Outfit, sans-serif'
-  ctx.fillText('Friday, March 12 to Sunday, March 14, 2027 (2 Nights)', 540, 840)
-  wrapText(ctx, "Merry Christmas, Emilie! Pack a cozy sweater (and Frida's leash). I took care of everything. Love, Marc", 540, 920, 860, 34)
+  ctx.fillText('HILL HOUSE AT TRAILBORN MENDOCINO', 540, 680)
+  ctx.fillStyle = '#8a4434'
+  ctx.font = '36px VT323, monospace'
+  ctx.fillText('King Ocean View', 540, 740)
+  ctx.fillStyle = '#3d2818'
+  ctx.font = '32px VT323, monospace'
+  ctx.fillText('Friday, March 12 to Sunday, March 14, 2027 (2 Nights)', 540, 800)
+  wrapText(ctx, "Merry Christmas, Emilie! Pack a cozy sweater (and Frida's leash). I took care of everything. Love, Marc", 540, 880, 860, 40)
   const a = document.createElement('a')
   a.href = canvas.toDataURL('image/png')
   a.download = 'christmas-getaway-keepsake.png'
@@ -204,7 +195,14 @@ function Confetti() {
   return (
     <div className="confetti" aria-hidden>
       {Array.from({ length: 28 }, (_, i) => (
-        <i key={i} style={{ left: `${(i * 17) % 100}%`, animationDelay: `${(i % 8) * 0.08}s`, background: ['#ffd56a', '#ff4f8b', '#8ec8e8', '#c44dff'][i % 4] }} />
+        <i
+          key={i}
+          style={{
+            left: `${(i * 17) % 100}%`,
+            animationDelay: `${(i % 8) * 0.08}s`,
+            background: ['#f0d060', '#e05070', '#7eb8d8', '#fffaf0'][i % 4],
+          }}
+        />
       ))}
     </div>
   )
