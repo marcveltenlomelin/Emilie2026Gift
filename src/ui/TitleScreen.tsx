@@ -24,7 +24,7 @@ export function TitleScreen({ loading, muted, onPlay, onToggleMute }: Props) {
         ) : (
           <div className="title-actions">
             <button className="play-btn" onClick={onPlay}>
-              START JOURNEY
+              PLAY
             </button>
             <button className="ghost-btn" onClick={onToggleMute}>
               SOUND: {muted ? 'OFF' : 'ON'}

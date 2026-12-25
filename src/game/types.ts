@@ -5,6 +5,7 @@ export type Phase =
   | 'entering'
   | 'driving'
   | 'turbo'
+  | 'leaving'
   | 'arrive'
   | 'passed'
   | 'reveal'
@@ -126,6 +127,7 @@ export interface HudSnapshot {
   dialogue: DialogueLine | null
   dayLabel: string
   hearts: number
+  location: string
   minimap: {
     player: Vec2
     heading: number

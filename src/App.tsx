@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { STAGE_H, STAGE_W } from './game/assets'
 import { GameEngine } from './game/engine'
-import { drawWorld } from './game/render'
+import { renderGame } from './game/render'
 import type { HudSnapshot, Phase } from './game/types'
 import { DialogueBox } from './ui/DialogueBox'
 import { Hud } from './ui/Hud'
@@ -26,9 +27,21 @@ const EMPTY_HUD: HudSnapshot = {
   turboBanner: false,
   canClaim: false,
   dialogue: null,
-  dayLabel: 'Fri. Dec 25',
+  dayLabel: 'Fri, Dec 25',
   hearts: 1,
+  location: '2255 N Point St',
   minimap: { player: { x: 0, y: 0 }, heading: 0, route: [], blips: [], startLabel: '2255 N Point St', destLabel: '???' },
+}
+
+function screenToStage(canvas: HTMLCanvasElement, clientX: number, clientY: number): { x: number; y: number } {
+  const rect = canvas.getBoundingClientRect()
+  const scale = Math.min(rect.width / STAGE_W, rect.height / STAGE_H)
+  const ox = (rect.width - STAGE_W * scale) / 2
+  const oy = (rect.height - STAGE_H * scale) / 2
+  return {
+    x: (clientX - rect.left - ox) / scale,
+    y: (clientY - rect.top - oy) / scale,
+  }
 }
 
 export default function App() {
@@ -44,7 +57,7 @@ export default function App() {
     const engine = new GameEngine()
     engineRef.current = engine
     engine.phase = 'title'
-    const boot = window.setTimeout(() => setReady(true), 900)
+    const boot = window.setTimeout(() => setReady(true), 700)
 
     const canvas = canvasRef.current
     if (!canvas) return
@@ -91,6 +104,13 @@ export default function App() {
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
 
+    const onPointer = (e: PointerEvent) => {
+      if (engine.phase !== 'onfoot' && engine.phase !== 'arrive') return
+      const p = screenToStage(canvas, e.clientX, e.clientY)
+      engine.setClickTarget(p.x, p.y)
+    }
+    canvas.addEventListener('pointerdown', onPointer)
+
     const params = new URLSearchParams(window.location.search)
     const scene = params.get('scene')
 
@@ -100,23 +120,20 @@ export default function App() {
       const dt = Math.max(0, (now - last) / 1000)
       last = now
       engine.update(dt)
-      drawWorld(ctx, engine.renderState())
+      renderGame(ctx, engine.renderState())
       const snap = engine.snapshot()
       const json = JSON.stringify({
         phase: snap.phase,
         subtitle: snap.subtitle,
         clues: snap.clues,
-        cozy: snap.cozyStars,
         muted: snap.muted,
         near: snap.nearCar,
         chest: snap.nearChest,
-        toast: snap.toast,
         frida: snap.fridaPop?.text,
         turbo: snap.turboBanner,
         dialogue: snap.dialogue?.text,
+        location: snap.location,
         mph: snap.speedMph,
-        px: Math.round(snap.minimap.player.x),
-        py: Math.round(snap.minimap.player.y),
       })
       if (json !== hudJson.current) {
         hudJson.current = json
@@ -127,29 +144,29 @@ export default function App() {
     }
     raf = requestAnimationFrame(loop)
 
-    const api = engine as GameEngine & {
-      debugScene?: (name: string) => void
-    }
+    const api = engine as GameEngine & { debugScene?: (name: string) => void }
     api.debugScene = (name: string) => {
       engine.phase = 'onfoot'
       engine.dialogue = null
       engine.dialogueQueue = []
-      if (name === 'foot') return
-      if (name === 'palace') engine.jumpTo(0.16)
-      if (name === 'bridge') engine.jumpTo(0.32)
-      if (name === 'turbo') engine.jumpTo(0.62)
-      if (name === 'arrive') engine.jumpArrive()
-      if (name === 'reveal') {
-        engine.jumpArrive()
-        engine.dialogue = null
-        engine.dialogueQueue = []
-        engine.phase = 'reveal'
+      if (name === 'foot') {
+        engine.jumpAct('marina')
+        engine.dialogue = {
+          speaker: 'marc',
+          text: 'Hey Emilie — hop in the baby blue CR-V. I packed a Christmas surprise.',
+        }
+        return
       }
+      if (name === 'palace') engine.jumpAct('palace')
+      if (name === 'bridge') engine.jumpAct('bridge')
+      if (name === 'turbo') engine.jumpAct('highway1')
+      if (name === 'arrive') engine.jumpAct('mendocino')
+      if (name === 'reveal') engine.jumpReveal()
     }
     ;(window as unknown as { __gtc?: GameEngine }).__gtc = engine
 
     if (scene) {
-      window.setTimeout(() => api.debugScene?.(scene), 400)
+      window.setTimeout(() => api.debugScene?.(scene), 500)
     }
 
     return () => {
@@ -158,12 +175,13 @@ export default function App() {
       window.removeEventListener('resize', resize)
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
+      canvas.removeEventListener('pointerdown', onPointer)
     }
   }, [])
 
   const engine = engineRef.current
   const playing = phase !== 'boot' && phase !== 'title' && phase !== 'reveal'
-  const driving = phase === 'driving' || phase === 'turbo' || phase === 'passed'
+  const driving = phase === 'driving' || phase === 'turbo' || phase === 'leaving' || phase === 'passed'
 
   return (
     <div className="app">
@@ -196,7 +214,7 @@ export default function App() {
         }}
       />
       <MobileControls
-        visible={playing}
+        visible={playing && !hud.dialogue}
         nearCar={hud.nearCar}
         nearChest={hud.nearChest}
         driving={driving}

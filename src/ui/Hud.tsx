@@ -1,5 +1,4 @@
 import type { HudSnapshot } from '../game/types'
-import { Minimap } from './Minimap'
 
 interface Props {
   hud: HudSnapshot
@@ -12,18 +11,17 @@ export function Hud({ hud, onMute }: Props) {
 
   return (
     <div className="hud">
+      <div className="location-pill">{hud.location}</div>
+
       <div className="day-hud">
         <span>{hud.dayLabel}</span>
-        <span className="sun-ico" aria-hidden>
-          ☀
-        </span>
-        <span>Golden Hour</span>
-        <span>Clues: {clues}/4</span>
-        <span className="hearts">{'♥'.repeat(hud.hearts)}{'♡'.repeat(Math.max(0, 5 - hud.hearts))}</span>
+        <span>Clues {clues}/4</span>
+        <button className="hud-mute" onClick={onMute}>
+          {hud.muted ? 'SOUND: OFF' : 'SOUND: ON'}
+        </button>
       </div>
 
-      {hud.turboBanner && <div className="turbo-banner">TURBO COASTAL CRUISE!</div>}
-      {hud.toast && !hud.dialogue && <div className="toast">{hud.toast}</div>}
+      {hud.turboBanner && <div className="turbo-banner">TURBO COASTAL CRUISE! (Fast-forwarding Highway 1)</div>}
 
       {hud.fridaPop && !hud.dialogue && (
         <div className="frida-pop">
@@ -32,15 +30,9 @@ export function Hud({ hud, onMute }: Props) {
         </div>
       )}
 
-      <Minimap hud={hud} />
-
-      <button className="mute-chip" onClick={onMute}>
-        {hud.muted ? 'SOUND OFF' : 'SOUND ON'}
-      </button>
-
-      {(hud.phase === 'driving' || hud.phase === 'turbo') && <div className="speedo">{hud.speedMph} MPH</div>}
-
-      {hud.phase !== 'passed' && !hud.dialogue && <div className="mission-sub">{hud.subtitle}</div>}
+      {hud.phase !== 'passed' && !hud.dialogue && !hud.fridaPop && !hud.turboBanner && (
+        <div className="mission-sub">{hud.subtitle}</div>
+      )}
     </div>
   )
 }
