@@ -112,9 +112,18 @@ img { image-rendering: pixelated; image-rendering: crisp-edges; }
 .sun-ico { color: #ffe08a; }
 .hearts { color: #e05070; letter-spacing: 1px; }
 
-.turbo-banner, .toast, .mission-sub, .passed, .frida-pop, .dialogue, .minimap, .mute-chip, .speedo {
+.turbo-banner, .toast, .mission-sub, .passed, .frida-pop, .dialogue, .minimap, .mute-chip, .speedo, .pack-check, .scorecard {
   font-family: VT323, monospace;
 }
+.pack-check {
+  position: absolute; top: calc(58px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  background: #fce8b2; color: #3d2414; border: 3px solid #3d2414; padding: 4px 12px; font-size: 22px;
+}
+.scorecard {
+  display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center;
+  background: #f4ddb0; border: 3px solid #3d2414; padding: 8px; margin: 8px 0 4px; color: #3d2414; font-size: 20px;
+}
+.scorecard strong { width: 100%; font-family: "Press Start 2P", monospace; font-size: 9px; }
 .turbo-banner {
   position: absolute; top: calc(58px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
   padding: 8px 14px;
@@ -191,7 +200,7 @@ img { image-rendering: pixelated; image-rendering: crisp-edges; }
 .dpad-down { left: 43px; bottom: 0; }
 .dpad-left { left: 0; top: 43px; }
 .dpad-right { right: 0; top: 43px; }
-.mobile-actions { pointer-events: auto; position: absolute; right: 14px; bottom: 128px; }
+.mobile-actions { pointer-events: auto; position: absolute; right: 14px; bottom: 128px; display: flex; flex-direction: column; gap: 8px; }
 
 .passed {
   position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -233,7 +242,7 @@ img { image-rendering: pixelated; image-rendering: crisp-edges; }
   .dialogue { bottom: calc(16px + env(safe-area-inset-bottom)); }
   .dpad { bottom: calc(18px + env(safe-area-inset-bottom)); }
   .mobile-actions { bottom: calc(28px + env(safe-area-inset-bottom)); }
-  .frida-pop, .turbo-banner { top: calc(96px + env(safe-area-inset-top)); }
+  .frida-pop, .turbo-banner, .pack-check { top: calc(96px + env(safe-area-inset-top)); }
   .location-pill { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .keepsake-photo { max-height: 28vh; }
   .day-hud { font-size: 16px; min-width: 110px; }

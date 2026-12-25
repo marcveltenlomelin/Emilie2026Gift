@@ -127,6 +127,16 @@ export class GameAudio {
     this.blip(494, 0.18, 'square', 0.1)
   }
 
+  doubleHonk(): void {
+    this.blip(440, 0.1, 'square', 0.12)
+    window.setTimeout(() => this.blip(554, 0.12, 'square', 0.11), 110)
+  }
+
+  boost(): void {
+    this.arp([330, 440, 554, 740], 0.05, 0.1)
+    this.noiseBurst(0.12, 1800, 0.08)
+  }
+
   swoosh(): void {
     this.noiseBurst(0.16, 1400, 0.08)
   }

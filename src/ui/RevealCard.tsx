@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 
+import type { ScoreCard } from '../game/types'
+
 interface Props {
   visible: boolean
+  score: ScoreCard
   onReplay: () => void
 }
 
-export function RevealCard({ visible, onReplay }: Props) {
+export function RevealCard({ visible, score, onReplay }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [revealed, setRevealed] = useState(false)
   const drawing = useRef(false)
@@ -59,6 +62,14 @@ export function RevealCard({ visible, onReplay }: Props) {
       {revealed && <Confetti />}
       <article className="keepsake" id="keepsake-card">
         <p className="keepsake-kicker">CHRISTMAS KEEPSAKE</p>
+        <div className="scorecard">
+          <strong>ROAD TRIP SCORECARD</strong>
+          <span>Score {score.score}</span>
+          <span>Best Combo x{score.bestCombo}</span>
+          <span>Ducks Honked {score.ducksHonked}</span>
+          <span>Treats for Frida {score.treats}</span>
+          <span>Clues {score.clues}/4</span>
+        </div>
         <img className="keepsake-photo" src="/stardew-title.jpg" alt="Marc, Emilie, and Frida" />
         <div className="scratch-wrap">
           <div className="prize">

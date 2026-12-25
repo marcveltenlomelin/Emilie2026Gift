@@ -15,13 +15,22 @@ export function Hud({ hud, onMute }: Props) {
 
       <div className="day-hud">
         <span>{hud.dayLabel}</span>
+        <span>Score {hud.score}</span>
+        <span>Combo x{hud.combo}</span>
         <span>Clues {clues}/4</span>
+        {hud.odometer > 0 && <span>{hud.odometer} MI</span>}
         <button className="hud-mute" onClick={onMute}>
           {hud.muted ? 'SOUND: OFF' : 'SOUND: ON'}
         </button>
       </div>
 
-      {hud.turboBanner && <div className="turbo-banner">TURBO COASTAL CRUISE! (Fast-forwarding Highway 1)</div>}
+      {hud.phase === 'onfoot' && (
+        <div className="pack-check">[{hud.packed}/3 PACKED]{hud.caffeine > 0 ? '  CAFFEINE ZOOM!' : ''}</div>
+      )}
+
+      {hud.turboBanner && <div className="turbo-banner">HIGHWAY 1 TURBO DRIFT! 15 MI → 155 MI</div>}
+
+      {hud.toast && <div className="toast">{hud.toast}</div>}
 
       {hud.fridaPop && !hud.dialogue && (
         <div className="frida-pop">
@@ -30,7 +39,7 @@ export function Hud({ hud, onMute }: Props) {
         </div>
       )}
 
-      {hud.phase !== 'passed' && !hud.dialogue && !hud.fridaPop && !hud.turboBanner && (
+      {hud.phase !== 'passed' && !hud.dialogue && !hud.fridaPop && !hud.turboBanner && !hud.toast && (
         <div className="mission-sub">{hud.subtitle}</div>
       )}
     </div>

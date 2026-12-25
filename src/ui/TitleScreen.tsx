@@ -17,7 +17,7 @@ export function TitleScreen({ loading, muted, onPlay, onToggleMute }: Props) {
             <span>HIGHWAY 1</span>
             <span>HOLIDAY</span>
           </h1>
-          <p className="subtitle">San Francisco to ???</p>
+          <p className="subtitle">Pack the CR-V. Hit the coast.</p>
         </div>
         {loading ? (
           <p className="tip">Packing the CR-V...</p>

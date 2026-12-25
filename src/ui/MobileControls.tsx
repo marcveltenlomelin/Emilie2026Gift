@@ -3,11 +3,28 @@ interface Props {
   nearCar: boolean
   nearChest: boolean
   driving: boolean
+  honk: boolean
+  boost: boolean
+  packedReady: boolean
   onStick: (x: number, y: number) => void
   onEnter: (down: boolean) => void
+  onHonk: (down: boolean) => void
+  onBoost: (down: boolean) => void
 }
 
-export function MobileControls({ visible, nearCar, nearChest, driving, onStick, onEnter }: Props) {
+export function MobileControls({
+  visible,
+  nearCar,
+  nearChest,
+  driving,
+  honk,
+  boost,
+  packedReady,
+  onStick,
+  onEnter,
+  onHonk,
+  onBoost,
+}: Props) {
   if (!visible) return null
 
   const press = (x: number, y: number) => onStick(x, y)
@@ -30,9 +47,19 @@ export function MobileControls({ visible, nearCar, nearChest, driving, onStick, 
         </button>
       </div>
       <div className="mobile-actions">
-        {(nearCar || nearChest || driving) && (
+        {honk && (
+          <button className="enter-btn" onPointerDown={() => onHonk(true)} onPointerUp={() => onHonk(false)}>
+            HONK!
+          </button>
+        )}
+        {boost && (
+          <button className="enter-btn" onPointerDown={() => onBoost(true)} onPointerUp={() => onBoost(false)}>
+            BOOST
+          </button>
+        )}
+        {(nearCar || nearChest || (!driving && packedReady) || driving) && (
           <button className="enter-btn" onPointerDown={() => onEnter(true)} onPointerUp={() => onEnter(false)}>
-            {nearChest ? 'OPEN' : nearCar ? 'GET IN' : 'E'}
+            {nearChest ? 'UNWRAP' : nearCar ? 'HOP IN' : driving ? 'E' : packedReady ? 'GET IN' : 'E'}
           </button>
         )}
       </div>

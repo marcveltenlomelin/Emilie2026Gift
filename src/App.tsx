@@ -30,6 +30,16 @@ const EMPTY_HUD: HudSnapshot = {
   dayLabel: 'Fri, Dec 25',
   hearts: 1,
   location: '2255 N Point St',
+  score: 0,
+  combo: 1,
+  packed: 0,
+  packedReady: false,
+  caffeine: 0,
+  carrying: false,
+  odometer: 0,
+  honkHint: false,
+  boostHint: false,
+  scoreCard: { score: 0, bestCombo: 1, ducksHonked: 0, treats: 0, clues: 0 },
   minimap: { player: { x: 0, y: 0 }, heading: 0, route: [], blips: [], startLabel: '2255 N Point St', destLabel: '???' },
 }
 
@@ -83,17 +93,19 @@ export default function App() {
         down: keys.has('KeyS') || keys.has('ArrowDown'),
         left: keys.has('KeyA') || keys.has('ArrowLeft'),
         right: keys.has('KeyD') || keys.has('ArrowRight'),
-        enter: keys.has('KeyE') || keys.has('Space') || keys.has('Enter'),
-        horn: keys.has('KeyH'),
+        enter: keys.has('KeyE') || keys.has('Enter'),
+        horn: keys.has('KeyH') || keys.has('Space'),
+        boost: keys.has('Space') || keys.has('KeyW') || keys.has('ArrowUp'),
         radio: keys.has('KeyR'),
       })
     }
     const down = (e: KeyboardEvent) => {
       keys.add(e.code)
       if (e.key === 'e' || e.key === 'E') keys.add('KeyE')
-      if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter' || e.key === 'e' || e.key === 'E' || e.key === ' ') {
+      if (e.code === 'KeyE' || e.code === 'Enter' || e.key === 'e' || e.key === 'E') {
         engine.queueEnter()
       }
+      if ((e.code === 'Space' || e.key === ' ') && engine.dialogue) engine.queueEnter()
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.code) || e.key === ' ') e.preventDefault()
       syncKeys()
     }
@@ -134,6 +146,11 @@ export default function App() {
         dialogue: snap.dialogue?.text,
         location: snap.location,
         mph: snap.speedMph,
+        score: snap.score,
+        combo: snap.combo,
+        packed: snap.packed,
+        toast: snap.toast,
+        caffeine: snap.caffeine > 0,
       })
       if (json !== hudJson.current) {
         hudJson.current = json
@@ -153,8 +170,12 @@ export default function App() {
         engine.jumpAct('marina')
         engine.dialogue = {
           speaker: 'marc',
-          text: 'Hey Emilie — hop in the baby blue CR-V. I packed a Christmas surprise.',
+          text: 'Christmas morning! Before we roll, let’s pack the baby blue CR-V.',
         }
+        return
+      }
+      if (name === 'walk') {
+        engine.debugWalk(0)
         return
       }
       if (name === 'palace') engine.jumpAct('palace')
@@ -218,15 +239,21 @@ export default function App() {
         nearCar={hud.nearCar}
         nearChest={hud.nearChest}
         driving={driving}
+        honk={hud.honkHint}
+        boost={hud.boostHint}
+        packedReady={hud.packedReady}
         onStick={(x, y) => engine?.setInput({ stickX: x, stickY: y })}
         onEnter={(down) => {
           engine?.setInput({ enter: down })
           if (down) engine?.queueEnter()
         }}
+        onHonk={(down) => engine?.setInput({ horn: down, boost: down })}
+        onBoost={(down) => engine?.setInput({ boost: down, up: down })}
       />
       <MissionPassed visible={phase === 'passed'} />
       <RevealCard
         visible={phase === 'reveal'}
+        score={hud.scoreCard}
         onReplay={() => {
           engine?.replay()
           setPhase('title')

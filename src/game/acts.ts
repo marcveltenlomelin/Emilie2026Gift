@@ -13,6 +13,9 @@ export function pct(x: number, y: number): Vec2 {
 
 export const MARINA_SPAWN = pct(50, 49)
 export const MARINA_CAR = pct(68, 63)
+export const MARINA_LATTE = pct(28, 49)
+export const MARINA_BAG = pct(42, 47)
+export const MARINA_BONE = pct(58, 50)
 export const MENDOCINO_START = pct(75, 93)
 export const MENDOCINO_PARK = pct(64, 72)
 export const GIFT = pct(28, 76)
