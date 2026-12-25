@@ -5,69 +5,24 @@ export type Phase =
   | 'entering'
   | 'driving'
   | 'turbo'
+  | 'leaving'
+  | 'arrive'
   | 'passed'
   | 'reveal'
 
-export type Biome = 'marina' | 'palace' | 'bridge' | 'headlands' | 'redwoods' | 'coast'
-
-export type RadioId = 'sunset' | 'frida' | 'holiday' | 'mute'
+export type RadioId = 'sunset' | 'outrun' | 'holiday' | 'mute'
 
 export interface Vec2 {
   x: number
   y: number
 }
 
-export interface RouteSample {
+export interface Actor {
   x: number
   y: number
-  tx: number
-  ty: number
-  nx: number
-  ny: number
-  dist: number
-  biome: Biome
-}
-
-export interface Building {
-  x: number
-  y: number
-  w: number
-  h: number
-  color: string
-  roof: string
-  label?: string
-}
-
-export interface Tree {
-  x: number
-  y: number
-  kind: 'palm' | 'pine' | 'redwood' | 'cypress'
-  scale: number
-}
-
-export interface Duck {
-  x: number
-  y: number
-  phase: number
-}
-
-export interface Pickup {
-  id: string
-  kind: 'clue' | 'treat' | 'coffee' | 'star'
-  x: number
-  y: number
-  clueIndex?: number
-  collected: boolean
-  bob: number
-}
-
-export interface Obstacle {
-  id: string
-  kind: 'camper' | 'fog' | 'otter'
-  x: number
-  y: number
-  heading: number
-  hit: boolean
+  facing: number
+  walk: number
+  moving: boolean
 }
 
 export interface Particle {
@@ -79,13 +34,7 @@ export interface Particle {
   max: number
   size: number
   color: string
-  kind: 'spark' | 'confetti' | 'firework' | 'speed' | 'dust'
-}
-
-export interface Toast {
-  id: number
-  text: string
-  life: number
+  kind: 'spark' | 'confetti' | 'firework' | 'speed' | 'dust' | 'heart' | 'smoke' | 'wave' | 'glitter'
 }
 
 export interface Floater {
@@ -94,11 +43,62 @@ export interface Floater {
   x: number
   y: number
   life: number
+  color: string
 }
 
 export interface FridaPop {
   text: string
   life: number
+}
+
+export interface DialogueLine {
+  speaker: 'marc' | 'frida' | 'emilie'
+  text: string
+}
+
+export type PackId = 'latte' | 'bag' | 'cassette'
+
+export interface PackItem {
+  id: PackId
+  x: number
+  y: number
+  taken: boolean
+  packed: boolean
+}
+
+export interface PalaceDuck {
+  id: number
+  x: number
+  y: number
+  vx: number
+  hop: number
+  scared: number
+  honked: boolean
+  babies: number
+}
+
+export interface PalacePickup {
+  id: number
+  kind: 'latte' | 'bone' | 'clue'
+  x: number
+  y: number
+  taken: boolean
+}
+
+export interface PawPrint {
+  x: number
+  y: number
+  life: number
+}
+
+export interface ScoreCard {
+  score: number
+  bestCombo: number
+  ducksHonked: number
+  treats: number
+  clues: number
+  closeCalls: number
+  polaroid: boolean
 }
 
 export interface HudSnapshot {
@@ -108,14 +108,40 @@ export interface HudSnapshot {
   cozyStars: number
   clues: Array<string | null>
   radio: RadioId
+  radioLabel: string
   muted: boolean
   nearCar: boolean
+  nearChest: boolean
   speedMph: number
   progress: number
   toast: string | null
   fridaPop: FridaPop | null
   turboBanner: boolean
   canClaim: boolean
+  dialogue: DialogueLine | null
+  dayLabel: string
+  hearts: number
+  location: string
+  score: number
+  combo: number
+  packed: number
+  packedReady: boolean
+  caffeine: number
+  carrying: boolean
+  odometer: number
+  honkHint: boolean
+  boostHint: boolean
+  snapHint: boolean
+  biscuitHint: boolean
+  nitro: number
+  polaroid: boolean
+  polaroidFlash: boolean
+  hintCard: string | null
+  curveSign: string | null
+  chase: boolean
+  scoreCard: ScoreCard
+  routeStop: number
+  routeProgress: number
   minimap: {
     player: Vec2
     heading: number
@@ -133,7 +159,9 @@ export interface InputState {
   right: boolean
   enter: boolean
   horn: boolean
+  boost: boolean
   radio: boolean
+  snap: boolean
   stickX: number
   stickY: number
 }

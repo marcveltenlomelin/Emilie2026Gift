@@ -1,60 +1,82 @@
-import { useRef } from 'react'
-
 interface Props {
   visible: boolean
   nearCar: boolean
+  nearChest: boolean
   driving: boolean
+  honk: boolean
+  boost: boolean
+  snap: boolean
+  biscuit: boolean
+  packedReady: boolean
   onStick: (x: number, y: number) => void
   onEnter: (down: boolean) => void
-  onHorn: (down: boolean) => void
-  onRadio: () => void
+  onHonk: (down: boolean) => void
+  onBoost: (down: boolean) => void
+  onSnap: () => void
 }
 
-export function MobileControls({ visible, nearCar, driving, onStick, onEnter, onHorn, onRadio }: Props) {
-  const stick = useRef<HTMLDivElement>(null)
+export function MobileControls({
+  visible,
+  nearCar,
+  nearChest,
+  driving,
+  honk,
+  boost,
+  snap,
+  biscuit,
+  packedReady,
+  onStick,
+  onEnter,
+  onHonk,
+  onBoost,
+  onSnap,
+}: Props) {
   if (!visible) return null
 
-  const handle = (clientX: number, clientY: number) => {
-    const el = stick.current
-    if (!el) return
-    const r = el.getBoundingClientRect()
-    const x = (clientX - (r.left + r.width / 2)) / (r.width / 2)
-    const y = (clientY - (r.top + r.height / 2)) / (r.height / 2)
-    const mag = Math.hypot(x, y) || 1
-    const cap = Math.min(1, mag)
-    onStick((x / mag) * cap, (y / mag) * cap)
-  }
+  const press = (x: number, y: number) => onStick(x, y)
+  const release = () => onStick(0, 0)
 
   return (
     <div className="mobile-controls">
-      <div
-        className="joystick"
-        ref={stick}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId)
-          handle(e.clientX, e.clientY)
-        }}
-        onPointerMove={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) handle(e.clientX, e.clientY)
-        }}
-        onPointerUp={() => onStick(0, 0)}
-        onPointerCancel={() => onStick(0, 0)}
-      >
-        <span />
+      <div className="dpad">
+        <button className="dpad-up" onPointerDown={() => press(0, -1)} onPointerUp={release} onPointerCancel={release}>
+          ▲
+        </button>
+        <button className="dpad-left" onPointerDown={() => press(-1, 0)} onPointerUp={release} onPointerCancel={release}>
+          ◀
+        </button>
+        <button className="dpad-right" onPointerDown={() => press(1, 0)} onPointerUp={release} onPointerCancel={release}>
+          ▶
+        </button>
+        <button className="dpad-down" onPointerDown={() => press(0, 1)} onPointerUp={release} onPointerCancel={release}>
+          ▼
+        </button>
       </div>
       <div className="mobile-actions">
-        {nearCar && !driving && (
-          <button className="enter-btn" onPointerDown={() => onEnter(true)} onPointerUp={() => onEnter(false)}>
-            ENTER CR-V
+        {biscuit && (
+          <button className="enter-btn" onPointerDown={() => onHonk(true)} onPointerUp={() => onHonk(false)}>
+            BISCUIT
           </button>
         )}
-        {driving && (
-          <>
-            <button onPointerDown={() => onHorn(true)} onPointerUp={() => onHorn(false)}>
-              HORN
-            </button>
-            <button onClick={onRadio}>RADIO</button>
-          </>
+        {honk && (
+          <button className="enter-btn" onPointerDown={() => onHonk(true)} onPointerUp={() => onHonk(false)}>
+            HONK!
+          </button>
+        )}
+        {snap && (
+          <button className="enter-btn" onClick={onSnap}>
+            SNAP!
+          </button>
+        )}
+        {boost && (
+          <button className="enter-btn" onPointerDown={() => onBoost(true)} onPointerUp={() => onBoost(false)}>
+            BOOST
+          </button>
+        )}
+        {(nearCar || nearChest || (!driving && packedReady) || driving) && (
+          <button className="enter-btn" onPointerDown={() => onEnter(true)} onPointerUp={() => onEnter(false)}>
+            {nearChest ? 'UNWRAP' : nearCar ? 'HOP IN' : driving ? 'E' : packedReady ? 'GET IN' : 'E'}
+          </button>
         )}
       </div>
     </div>
